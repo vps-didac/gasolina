@@ -141,6 +141,16 @@ class Ministerio(unittest.TestCase):
             self.pasada(nacional, provincia=RESTO + FIJAS[1:] + [eess("249", "GV OIL", "Teo", "1,111")])
             self.assertEqual(self.leer()["estaciones"]["gvoil"]["precio"], 1.111)
 
+    def test_ultimo_cambio(self):
+        self.pasada(COMPLETA)
+        inicio = self.reloj
+        self.pasada(COMPLETA[:-3] + [eess("249", "GV OIL", "Teo", "1,250")] + FIJAS[1:])
+        j = self.leer()["estaciones"]
+        self.assertEqual((j["gvoil"]["cambio"], j["gvoil"]["cambio_exacto"]), (self.reloj, True))
+        self.assertEqual((j["plenergy"]["cambio"], j["plenergy"]["cambio_exacto"]), (inicio, False))   # "al menos desde"
+        h = json.loads((self.datos / "public/historial/1/249.json").read_text())
+        self.assertEqual(h, [[inicio, 1299], [self.reloj, 1250]])
+
     def test_cada_perfil_tiene_su_pagina(self):
         for p in self.pasada(COMPLETA)["PERFILES"]:
             self.assertTrue((RAIZ / "web/public" / p["ruta"] / "index.html").is_file(), p["ruta"] or "/")

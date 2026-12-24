@@ -7,7 +7,8 @@ Precios oficiales de carburante de la provincia de A Coruña, publicados en
 updater/   actualizar.py consulta el Ministerio y escribe un gasolina.json por perfil;
            bd.py guarda los precios de toda España en SQLite;
            bucle.py lo lanza a las :00 y :30
-web/       nginx con las páginas e iconos; sirve los gasolina.json del volumen
+web/       nginx con las páginas (app.js y estilo.css son comunes); sirve del volumen los
+           gasolina.json y el historial de cada gasolinera para las gráficas
 tests/     el actualizador entero contra un Ministerio falso
 deploy.sh  cómo se levanta en el VPS
 ```

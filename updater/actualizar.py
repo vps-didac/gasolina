@@ -72,7 +72,19 @@ def ficha(r):
     lat, lon = r["lat"], r["lon"]
     return {"id": str(r["id"]), "rotulo": r["rotulo"], "direccion": r["direccion"],
             "municipio": r["municipio"], "precio": r["precio"] / 1000, "horario": r["horario"],
-            "mapa": f"https://www.google.com/maps/search/?api=1&query={lat},{lon}" if lat and lon else ""}
+            "mapa": f"https://www.google.com/maps/search/?api=1&query={lat},{lon}" if lat and lon else "",
+            "visto": iso(r["visto"]), "cambio": r["desde"], "cambio_exacto": bool(r["exacto"])}
+
+def escribir(dest, datos):
+    """Escribe un JSON de golpe, y solo si ha cambiado."""
+    texto = json.dumps(datos, ensure_ascii=False)
+    try:
+        with open(dest) as fh:
+            if fh.read() == texto: return
+    except FileNotFoundError:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+    with open(dest + ".tmp", "w") as fh: fh.write(texto)
+    os.replace(dest + ".tmp", dest)
 
 con = bd.abrir(DATOS)
 
@@ -113,10 +125,9 @@ for P in PERFILES:
         previo = {}
     lista = bd.vigentes(con, pid, PROVINCIA)   # ya ordenada por precio
     por_concello = {k: [ficha(r) for r in lista if n(r["municipio"]) == m] for k, (_, m) in CONCELLOS.items()}
-    visto = {str(r["id"]): r["visto"] for r in lista}
-    cuentan = set(visto)   # las que no llevan dias sin aparecer
+    cuentan = {str(r["id"]) for r in lista}   # las que no llevan dias sin aparecer
 
-    out = {"fecha": fechas[pid], "generado": now, "idioma": P["idioma"], "titulo": P["titulo"],
+    out = {"fecha": fechas[pid], "generado": now, "idioma": P["idioma"], "carburante": pid, "titulo": P["titulo"],
            "producto": P["producto"], "modo": "minimos" if any("min" in s for s in P["estaciones"]) else "fijas",
            "estaciones": {}, "zonas": {}, "avisos": []}
     for s in P["estaciones"]:
@@ -128,10 +139,8 @@ for P in PERFILES:
             r = bd.una(con, pid, int(s["id"]))
             f = ficha(r) if r else previo.get(s["clave"])   # previo: solo si aun no esta en la base de datos
             if not f: continue
-            if r: visto[f["id"]] = r["visto"]
             f["nombre"], f["url"] = s["nombre"], s["url"]
-        if f["id"] in visto: f["visto"] = iso(visto[f["id"]])
-        if visto.get(f["id"]) != ahora: f["sin_dato_nuevo"] = True   # no venia en esta lista: es su ultimo precio conocido
+        if f.get("visto") != now: f["sin_dato_nuevo"] = True   # no venia en esta lista: es su ultimo precio conocido
         out["estaciones"][s["clave"]] = f
         print(P["ruta"] or "/", s["clave"], "->", f["rotulo"], f["direccion"], f["precio"])
     if not out["estaciones"]:
@@ -149,8 +158,10 @@ for P in PERFILES:
             out["avisos"].append({**m, "zona": CONCELLOS[k][0], "ahorro": round(mejor - m["precio"], 3)})
             print("AVISO", P["ruta"] or "/", CONCELLOS[k][0], m["rotulo"], m["direccion"], m["precio"])
 
-    os.makedirs(carpeta, exist_ok=True)
-    with open(dest + ".tmp", "w") as fh: json.dump(out, fh, ensure_ascii=False)
-    os.replace(dest + ".tmp", dest)
+    escribir(dest, out)
+
+    # Un archivo por gasolinera para las graficas; la web solo pide el que se abre.
+    for i in mias | {f["id"] for k in P["zonas"] for f in por_concello.get(k) or []}:
+        escribir(os.path.join(BASE, "historial", str(pid), i + ".json"), bd.historial(con, pid, int(i)))
 
 con.close()

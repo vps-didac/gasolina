@@ -1,0 +1,198 @@
+const TANK = 50;
+const T = {
+  es: { months:["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"], official:"Dato oficial", nodate:"Sin fecha", refresh:"Actualizar",
+        cheapest:"Más barata", bestOf:"El mejor precio de tus 3", perL:"por litro", fill:"Llenar", liters:"litros",
+        save:(l,a,n)=>`Con ${l} L ahorras ${a} yendo a ${n}.`, same:"Mismo precio en las tres.", byZone:"Las más baratas por zona", mine:"TUYA",
+        count:(t,z,m)=>`${t} gasolineras en ${z} · media ${m}`, alert:z=>`Más barata en ${z}:`, alertTail:a=>`(${a} menos por litro que tu mejor opción).`,
+        ok:"Ninguna más barata cerca.", okTail:"Tus gasolineras tienen el mejor precio de la zona.", okMin:"Las más baratas de cada municipio.",
+        cambio:q=>`Cambió ${q}`, hoy:h=>`hoy, ${h}`, ayer:"ayer", dias:n=>`hace ${n} días`, alMenos:f=>`Sin cambios desde al menos el ${f}`,
+        viejo:n=>`${n} días sin cambiar de precio`, viejoMin:n=>`Al menos ${n} días sin cambiar de precio`, sinDato:f=>`Sin dato nuevo desde el ${f}`,
+        evo:"Evolución", evoDe:g=>`Evolución del precio en ${g}`, rangos:["7 días","30 días","1 año","Todo"], cerrar:"Cerrar", mapa:"Ver en el mapa",
+        minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial guardado desde el ${f}.`, fecha:"Detectado", precio:"Precio", dif:"Diferencia", primero:"primer dato",
+        nohist:"No se ha podido cargar el historial", nodata:"No hay datos todavía", foot:p=>`Precios oficiales de ${p} del Ministerio para la Transición Ecológica. El servidor los consulta cada 30 minutos; el botón Actualizar solo vuelve a leer el último dato guardado.` },
+  gl: { months:["xan","feb","mar","abr","mai","xuñ","xul","ago","set","out","nov","dec"], official:"Dato oficial", nodate:"Sen data", refresh:"Actualizar",
+        cheapest:"Máis barata", bestOf:"O mellor prezo das 3", perL:"por litro", fill:"Encher", liters:"litros",
+        save:(l,a,n)=>`Con ${l} L aforras ${a} indo a ${n}.`, same:"O mesmo prezo nas tres.", byZone:"As máis baratas por concello", mine:"TÚA",
+        count:(t,z,m)=>`${t} gasolineiras en ${z} · media ${m}`, alert:z=>`Máis barata en ${z}:`, alertTail:a=>`(${a} menos por litro ca túa mellor opción).`,
+        ok:"Ningunha máis barata preto.", okTail:"As túas gasolineiras teñen o mellor prezo da zona.", okMin:"As máis baratas de cada concello.",
+        cambio:q=>`Cambiou ${q}`, hoy:h=>`hoxe, ${h}`, ayer:"onte", dias:n=>`hai ${n} días`, alMenos:f=>`Sen cambios desde polo menos o ${f}`,
+        viejo:n=>`${n} días sen cambiar de prezo`, viejoMin:n=>`Polo menos ${n} días sen cambiar de prezo`, sinDato:f=>`Sen dato novo desde o ${f}`,
+        evo:"Evolución", evoDe:g=>`Evolución do prezo en ${g}`, rangos:["7 días","30 días","1 ano","Todo"], cerrar:"Pechar", mapa:"Ver no mapa",
+        minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial gardado desde o ${f}.`, fecha:"Detectado", precio:"Prezo", dif:"Diferenza", primero:"primeiro dato",
+        nohist:"Non se puido cargar o historial", nodata:"Aínda non hai datos", foot:p=>`Prezos oficiais de ${p} do Ministerio para a Transición Ecolóxica. O servidor consúltaos cada 30 minutos; o botón Actualizar só volve ler o último dato gardado.` },
+};
+const PNAME = { es: { "Gasolina 95 E5":"Gasolina 95 E5", "Gasóleo A habitual":"gasóleo A" }, gl: { "Gasolina 95 E5":"gasolina 95 E5", "Gasóleo A habitual":"gasóleo A" } };
+let L = T[document.documentElement.lang] || T.es;
+const num = s => typeof s === "number" ? s : parseFloat(String(s || "").replace(",", "."));
+const p3 = v => v.toFixed(3).replace(".", ",");
+const eur = (v, d = 3) => v.toFixed(d).replace(".", ",") + " €";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const title = s => String(s || "").toLowerCase().replace(/(^|[\s,.(/-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+const fechaTxt = f => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})/.exec(f || ""); if (!m) return L.nodate;
+  return `${L.official}: ${+m[1]} ${L.months[+m[2] - 1]}, ${m[4].padStart(2, "0")}:${m[5]}`; };
+let zonaSel = null, data = null;
+
+const DIA = 86400000, DIAS_VIEJO = 7;   // a partir de 7 días sin cambios se avisa en ámbar
+const hora = d => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+const diaMes = d => `${d.getDate()} ${L.months[d.getMonth()]}` + (d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : "");
+const medianoche = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+// Línea de "último cambio" de una gasolinera.
+function cambioHtml(f) {
+  const visto = f.visto ? new Date(f.visto + "Z") : null;   // el servidor escribe en UTC
+  if (visto && Date.now() - visto > DIA / 4) return `<span class="cambio viejo">${esc(L.sinDato(diaMes(visto)))}</span>`;
+  if (!f.cambio) return `<span class="cambio"></span>`;
+  const d = new Date(f.cambio * 1000), pasados = Math.floor((Date.now() - d) / DIA);
+  if (pasados >= DIAS_VIEJO) return `<span class="cambio viejo">${esc((f.cambio_exacto ? L.viejo : L.viejoMin)(pasados))}</span>`;
+  if (!f.cambio_exacto) return `<span class="cambio">${esc(L.alMenos(diaMes(d)))}</span>`;
+  const n = Math.round((medianoche(new Date()) - medianoche(d)) / DIA);
+  return `<span class="cambio">${esc(L.cambio(n <= 0 ? L.hoy(hora(d)) : n === 1 ? L.ayer : L.dias(n)))}</span>`;
+}
+const ICONO = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h5v-6h6v4h7V7"/></svg>`;
+const evoBtn = (f, nombre, texto) => `<button class="evo" data-id="${esc(f.id)}" data-n="${esc(nombre)}" data-d="${esc(title(f.direccion))}" data-m="${esc(f.url || f.mapa)}" aria-label="${esc(L.evoDe(nombre))}">${ICONO}${texto ? esc(L.evo) : ""}</button>`;
+
+function render() {
+  const j = data, out = document.getElementById("out");
+  L = T[j.idioma] || T.es; document.documentElement.lang = j.idioma || "es";
+  const ttl = j.titulo || "Gasolina 95";
+  document.getElementById("ttl").textContent = ttl; document.title = ttl;
+  const ico = /gas[oó]leo|di[eé]sel/i.test(j.producto || "") ? "/icono-v2.png" : "/icono-v2.png";
+  document.getElementById("ico").href = ico; document.getElementById("fav").href = ico;
+  document.getElementById("apptitle").content = ttl;
+  document.getElementById("rlabel").textContent = L.refresh;
+  document.getElementById("foot").textContent = L.foot((PNAME[j.idioma] || PNAME.es)[j.producto] || j.producto || "Gasolina 95 E5");
+  document.getElementById("fecha").textContent = fechaTxt(j.fecha);
+  const rows = Object.values(j.estaciones || {}).map(e => ({ ...e, name: e.nombre || title(e.rotulo), url: e.url || e.mapa, p: num(e.precio) }))
+    .filter(e => e.p > 0).sort((a, b) => a.p - b.p);
+  if (!rows.length) throw new Error("—");
+  const low = rows[0].p, high = rows[rows.length - 1].p, spread = high - low;
+  let h = "";
+
+  const avisos = j.avisos || [];
+  if (avisos.length) for (const a of avisos)
+    h += `<a class="alert" href="${esc(a.mapa)}"><span>⚠️</span><span><b>${esc(L.alert(a.zona))}</b> ${esc(title(a.rotulo))}, ${esc(title(a.direccion))}, a <b class="num">${eur(num(a.precio))}</b> ${esc(L.alertTail(eur(num(a.ahorro))))}${cambioHtml(a)}</span></a>`;
+  else if (j.modo === "minimos")
+    h += `<div class="alert ok"><span>✅</span><span><b>${esc(L.okMin)}</b></span></div>`;
+  else
+    h += `<div class="alert ok"><span>✅</span><span><b>${esc(L.ok)}</b> ${esc(L.okTail)}</span></div>`;
+
+  h += `<div class="grid">`;
+  rows.forEach((e, i) => {
+    const d = e.p - low, share = spread > 0 ? d / spread : 0;
+    h += `<div class="card ${i === 0 ? "best" : ""}"><a class="go" href="${esc(e.url)}">
+      <div>${i === 0 ? `<span class="tag">${esc(L.cheapest)}</span>` : `<span class="tag ghost">·</span>`}<div class="name" style="margin-top:8px">${esc(e.name)}</div><div class="addr">${esc(title(e.direccion))}</div></div>
+      <div class="led num">${p3(e.p)}<small>€/L</small></div>
+      <div class="diff ${i === 0 ? "" : "gray"} num">${i === 0 ? esc(L.bestOf) : "+" + eur(d) + " " + L.perL}</div>
+      <div class="bar" aria-hidden="true"><i style="width:${i === 0 ? 0 : Math.max(6, share * 100)}%"></i></div>
+    </a><div class="pie">${cambioHtml(e)}${evoBtn(e, e.name, true)}</div></div>`;
+  });
+  h += `</div>`;
+
+  h += `<h2>${esc(L.fill)} ${TANK} ${esc(L.liters)}</h2><div class="tank">`;
+  for (const e of rows) h += `<div><span class="${e === rows[0] ? "first" : ""}">${esc(e.name)}</span><span class="num ${e === rows[0] ? "first" : ""}">${eur(e.p * TANK, 2)}</span></div>`;
+  h += `</div><div class="meta">${spread > 0 ? esc(L.save(TANK, eur(spread * TANK, 2), rows[0].name)) : esc(L.same)}</div>`;
+
+  const zonas = j.zonas || {};
+  if (Object.keys(zonas).length) {
+    if (!zonas[zonaSel]) zonaSel = Object.keys(zonas)[0];
+    h += `<h2>${esc(L.byZone)}</h2><div class="tabs">`;
+    for (const [k, z] of Object.entries(zonas)) h += `<button class="tab ${k === zonaSel ? "on" : ""}" data-z="${k}">${esc(z.nombre)}</button>`;
+    const z = zonas[zonaSel];
+    h += `</div><div class="list">`;
+    z.top.forEach((f, i) => {
+      h += `<div class="fila"><a class="item ${i === 0 ? "cheap" : ""}" href="${esc(f.mapa)}"><span class="rank">${i + 1}</span>
+        <span><b>${esc(title(f.rotulo))}</b>${f.mia && j.modo !== "minimos" ? `<span class="mine">${esc(L.mine)}</span>` : ""}<div class="dim" style="font-size:13px">${esc(title(f.direccion))}</div>${cambioHtml(f)}</span>
+        <span class="p num">${p3(num(f.precio))}</span></a>${evoBtn(f, title(f.rotulo), false)}</div>`;
+    });
+    h += `</div><div class="meta num">${esc(L.count(z.total, z.nombre, eur(num(z.media))))}</div>`;
+  }
+  out.innerHTML = h;
+  out.querySelectorAll(".tab").forEach(b => b.onclick = () => { zonaSel = b.dataset.z; render(); });
+  out.querySelectorAll(".evo").forEach(b => b.onclick = () => abrirEvolucion(b.dataset));
+}
+
+// ---- Ventana de evolución -------------------------------------------------
+const RANGOS = [7, 30, 365, Infinity];
+let rangoSel = 1;
+
+async function abrirEvolucion({ id, n, d, m }) {
+  const dlg = document.getElementById("evo");
+  dlg.innerHTML = `<header><div><h2>${esc(n)}</h2><div class="sub gray">${esc(d)}</div></div><button class="btn" data-x>${esc(L.cerrar)}</button></header>
+    <div class="tabs">${L.rangos.map((t, i) => `<button class="tab" data-r="${i}">${esc(t)}</button>`).join("")}</div>
+    <div class="cuerpo"></div>${m ? `<p class="meta"><a href="${esc(m)}" style="text-decoration:underline">${esc(L.mapa)}</a></p>` : ""}`;
+  dlg.querySelector("[data-x]").onclick = () => dlg.close();
+  dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+  dlg.showModal();
+  const cuerpo = dlg.querySelector(".cuerpo");
+  let cambios;
+  try {
+    const r = await fetch(`/historial/${data.carburante}/${id}.json`, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    cambios = (await r.json()).map(([t, p]) => ({ t: t * 1000, p: p / 1000 }));
+    if (!cambios.length) throw new Error("0");
+  } catch (e) {
+    cuerpo.innerHTML = `<div class="err">${esc(L.nohist)} (${esc(e.message)}).</div>`; return;
+  }
+  const pintar = () => {
+    dlg.querySelectorAll("[data-r]").forEach((b, i) => { b.classList.toggle("on", i === rangoSel); b.setAttribute("aria-pressed", i === rangoSel); });
+    pintarEvolucion(cuerpo, cambios, RANGOS[rangoSel]);
+  };
+  dlg.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { rangoSel = +b.dataset.r; pintar(); });
+  pintar();
+}
+
+function pintarEvolucion(el, cambios, dias) {
+  const fin = Date.now(), ini = Math.max(cambios[0].t, fin - dias * DIA);
+  const previo = cambios.filter(c => c.t <= ini).pop();                    // precio que ya había al empezar el rango
+  const pts = [{ t: ini, p: previo.p }, ...cambios.filter(c => c.t > ini)];
+  const min = Math.min(...pts.map(c => c.p)), max = Math.max(...pts.map(c => c.p));
+  const lista = cambios.map((c, i) => ({ ...c, dif: i ? c.p - cambios[i - 1].p : null })).filter(c => c.t >= ini).reverse();
+  el.innerHTML = `<div class="graf"></div><div class="meta num">${esc(L.minmax(eur(min), eur(max)))}. ${esc(L.inicio(diaMes(new Date(cambios[0].t))))}</div>` +
+    (lista.length ? `<table class="cambios num"><thead><tr><th>${esc(L.fecha)}</th><th>${esc(L.precio)}</th><th>${esc(L.dif)}</th></tr></thead><tbody>${lista.slice(0, 30).map(c =>
+      `<tr><td>${esc(diaMes(new Date(c.t)))}, ${hora(new Date(c.t))}</td><td>${eur(c.p)}</td><td class="gray">${c.dif === null ? esc(L.primero) : (c.dif > 0 ? "▲ +" : "▼ −") + eur(Math.abs(c.dif))}</td></tr>`).join("")}</tbody></table>` : "");
+
+  const g = el.querySelector(".graf"), W = g.clientWidth, H = 220, izq = 46, der = 10, arr = 26, aba = 24;
+  const paso = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5].find(s => (max - min) / s <= 3) || 1;
+  let y0 = Math.floor(min / paso + 1e-6) * paso, y1 = Math.ceil(max / paso - 1e-6) * paso;
+  if (y1 - y0 < paso * 1.5) { y0 -= paso; y1 += paso; }
+  const x = t => izq + (t - ini) / Math.max(fin - ini, 1) * (W - izq - der), y = p => arr + (y1 - p) / (y1 - y0) * (H - arr - aba);
+  let s = "";
+  for (let v = y0; v <= y1 + 1e-6; v += paso)
+    s += `<line x1="${izq}" x2="${W - der}" y1="${y(v)}" y2="${y(v)}" stroke="#ECEEF11F"/><text x="${izq - 8}" y="${y(v) + 4}" text-anchor="end">${p3(v)}</text>`;
+  const corto = fin - ini < 2 * DIA, fmt = t => corto ? hora(new Date(t)) : diaMes(new Date(t));
+  s += `<text x="${izq}" y="${H - 6}">${fmt(ini)}</text><text x="${W - der}" y="${H - 6}" text-anchor="end">${corto ? hora(new Date(fin)) : L.hoy("").replace(/, $/, "")}</text>`;
+  if (fin - ini > 4 * DIA) s += `<text x="${(izq + W - der) / 2}" y="${H - 6}" text-anchor="middle">${fmt((ini + fin) / 2)}</text>`;
+  // Escalones: el precio se mantiene hasta el siguiente cambio.
+  let d = `M${x(ini)} ${y(pts[0].p)}`;
+  for (const c of pts.slice(1)) d += `H${x(c.t)}V${y(c.p)}`;
+  d += `H${x(fin)}`;
+  s += `<path d="${d}" fill="none" stroke="var(--amber)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <g class="cur" visibility="hidden"><line y1="${arr}" y2="${H - aba}" stroke="#ECEEF166"/><circle r="5" fill="var(--amber)" stroke="var(--card)" stroke-width="2"/></g>`;
+  g.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(L.minmax(eur(min), eur(max)))}">${s}</svg><div class="tip num" hidden></div>`;
+  const cur = g.querySelector(".cur"), tip = g.querySelector(".tip");
+  g.onpointermove = g.onpointerdown = e => {
+    const px = Math.min(Math.max(e.clientX - g.getBoundingClientRect().left, izq), W - der);
+    const t = ini + (px - izq) / (W - izq - der) * (fin - ini), c = pts.filter(q => q.t <= t).pop() || pts[0];
+    cur.setAttribute("visibility", "visible");
+    cur.firstElementChild.setAttribute("x1", px); cur.firstElementChild.setAttribute("x2", px);
+    cur.lastElementChild.setAttribute("cx", px); cur.lastElementChild.setAttribute("cy", y(c.p));
+    tip.hidden = false; tip.innerHTML = `<b>${eur(c.p)}</b> <span class="gray">${diaMes(new Date(t))}${corto ? ", " + hora(new Date(t)) : ""}</span>`;
+    tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), W - tip.offsetWidth) + "px";
+  };
+  g.onpointerleave = () => { cur.setAttribute("visibility", "hidden"); tip.hidden = true; };
+}
+
+async function load() {
+  const btn = document.getElementById("again");
+  btn.classList.remove("spin"); void btn.offsetWidth; btn.classList.add("spin");
+  try {
+    const r = await fetch("gasolina.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    data = await r.json();
+    render();
+  } catch (e) {
+    document.getElementById("out").innerHTML = `<div class="err">${esc(L.nodata)} (${esc(e.message)}).</div>`;
+  }
+}
+document.getElementById("again").onclick = load;
+load();

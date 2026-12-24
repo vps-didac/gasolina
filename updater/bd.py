@@ -51,6 +51,10 @@ CREATE TABLE IF NOT EXISTS carburantes (nombre TEXT PRIMARY KEY, id INTEGER);
 # Cuenta si se vio como mucho DIAS_SIN_DATO días antes de la última lista completa de su
 # provincia. No se compara con el reloj: si el Ministerio pasa días caído, no caduca nada.
 VIGENTE = f"a.visto >= c.cuando - {DIAS_SIN_DATO * 86400}"
+# "exacto" = se ha visto el cambio a este precio. Si solo hay un registro, el precio es
+# anterior al historial y "desde" es un mínimo ("sin cambios desde al menos...").
+CAMPOS = """g.*, a.precio, a.desde, a.visto, a.desde > (SELECT MIN(h.detectado) FROM cambios h
+  WHERE h.gasolinera = a.gasolinera AND h.carburante = a.carburante) AS exacto"""
 DESDE_ACTUAL = """FROM actual a
   JOIN gasolineras g ON g.id = a.gasolinera
   JOIN completas c ON c.carburante = a.carburante AND c.provincia = g.provincia"""
@@ -110,15 +114,22 @@ def guardar(con, carburante, lista, ahora):
 def vigentes(con, carburante, provincia):
     """Gasolineras que cuentan para clasificaciones y avisos, de más barata a más cara."""
     return con.execute(
-        f"SELECT g.*, a.precio, a.desde, a.visto {DESDE_ACTUAL} "
+        f"SELECT {CAMPOS} {DESDE_ACTUAL} "
         f"WHERE a.carburante = ? AND g.provincia = ? AND {VIGENTE} ORDER BY a.precio, g.id",
         (carburante, provincia)).fetchall()
 
 
 def una(con, carburante, gasolinera):
     """Una gasolinera concreta, aunque lleve tiempo sin aparecer."""
-    return con.execute("SELECT g.*, a.precio, a.desde, a.visto FROM actual a JOIN gasolineras g ON g.id = a.gasolinera "
+    return con.execute(f"SELECT {CAMPOS} FROM actual a JOIN gasolineras g ON g.id = a.gasolinera "
                        "WHERE a.carburante = ? AND a.gasolinera = ?", (carburante, gasolinera)).fetchone()
+
+
+def historial(con, carburante, gasolinera):
+    """Cambios de precio de una gasolinera: [[segundos Unix, milésimas], ...]."""
+    return [list(r) for r in con.execute(
+        "SELECT detectado, precio FROM cambios WHERE gasolinera = ? AND carburante = ? ORDER BY detectado",
+        (gasolinera, carburante))]
 
 
 def _hora(s):
