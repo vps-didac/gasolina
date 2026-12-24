@@ -6,6 +6,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Solo biblioteca estándar: no hay dependencias que instalar.
-COPY actualizar.py bucle.py ./
+COPY actualizar.py bd.py bucle.py ./
 
 CMD ["python", "bucle.py"]

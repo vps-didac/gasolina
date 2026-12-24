@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-# Precios oficiales del Ministerio -> un JSON por perfil en $DATOS/public
+# Precios oficiales del Ministerio -> base de datos (toda Espana) -> un JSON por perfil en $DATOS/public
 #   /            -> perfil principal (gasolina.json)
 #   /abu/        -> perfil "abu"     (abu/gasolina.json)
 # Para un amigo nuevo: copia un bloque de PERFILES, cambia "ruta" y crea su
 # pagina en web/public/<ruta>/index.html (los tests avisan si falta).
-import json, unicodedata, urllib.request, datetime, os, sys
+import json, unicodedata, urllib.request, datetime, os, time
+
+import bd
 
 DATOS = os.environ.get("DATOS", "/datos")   # volumen: fuera de la imagen y del repositorio
 BASE = os.path.join(DATOS, "public")
 HOSTS = ["https://sedeaplicaciones.minetur.gob.es", "https://energia.serviciosmin.gob.es"]
 API = "/ServiciosRESTCarburantes/PreciosCarburantes"
-PROVINCIA = "15"   # A Coruna
+PROVINCIA = 15   # A Coruna: la de los concellos de abajo
 
 # Concellos: clave -> (nombre a mostrar, nombre del Ministerio en mayusculas y sin tildes)
 CONCELLOS = {
@@ -38,18 +40,18 @@ PERFILES = [
 ]
 AVISO = 0.005   # aviso si en una zona hay una al menos medio centimo mas barata que la mejor de las 3
 TOP = 5
-MINIMO = 0.9    # una lista con menos del 90 % de las gasolineras habituales se considera incompleta
-ESTADO = os.path.join(DATOS, "estado.json")   # fuera de public: no se publica en la web
 
 n = lambda s: unicodedata.normalize("NFD", str(s or "")).encode("ascii", "ignore").decode().upper()
 num = lambda s: float(str(s).replace(",", ".")) if s else None
-now = datetime.datetime.now().isoformat(timespec="seconds")
+iso = lambda t: datetime.datetime.fromtimestamp(t).isoformat(timespec="seconds")
+ahora = int(time.time())
+now = iso(ahora)
 
 def get(path):
     for h in HOSTS:
         try:
             req = urllib.request.Request(h + API + path, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=120) as r:
                 d = json.loads(r.read().decode("utf-8-sig"))
             if d if isinstance(d, list) else d.get("ListaEESSPrecio"):
                 print(now, "ok", h, path); return d
@@ -58,45 +60,63 @@ def get(path):
             print(now, h, path, "error:", e)
     return None
 
-def ficha(e):
-    lat, lon = num(e.get("Latitud")), num(e.get("Longitud (WGS84)"))
-    return {"id": str(e["IDEESS"]), "rotulo": e["Rótulo"].strip(), "direccion": e["Dirección"].strip(),
-            "municipio": e.get("Municipio", ""), "precio": num(e["PrecioProducto"]), "horario": e.get("Horario", ""),
+def leer(e):
+    """Gasolinera del Ministerio -> fila para la base de datos."""
+    return {"id": int(e["IDEESS"]), "rotulo": e["Rótulo"].strip(), "direccion": e["Dirección"].strip(),
+            "municipio": e.get("Municipio", ""), "provincia": int(e["IDProvincia"]), "horario": e.get("Horario", ""),
+            "lat": num(e.get("Latitud")), "lon": num(e.get("Longitud (WGS84)")),
+            "precio": round(num(e["PrecioProducto"]) * 1000)}
+
+def ficha(r):
+    """Fila de la base de datos -> gasolinera del JSON, con el formato de siempre."""
+    lat, lon = r["lat"], r["lon"]
+    return {"id": str(r["id"]), "rotulo": r["rotulo"], "direccion": r["direccion"],
+            "municipio": r["municipio"], "precio": r["precio"] / 1000, "horario": r["horario"],
             "mapa": f"https://www.google.com/maps/search/?api=1&query={lat},{lon}" if lat and lon else ""}
 
+con = bd.abrir(DATOS)
+
+# Identificador de cada carburante. Si falla la consulta, valen los de la ultima vez.
 productos = get("/Listados/ProductosPetroliferos/") or []
-ids = {n(p["NombreProducto"]): p["IDProducto"] for p in productos}
-cache = {}
-try:
-    with open(ESTADO) as fh: estado = json.load(fh)   # gasolineras que trajo la ultima lista buena, por carburante
-except Exception:
-    estado = {}
+with con:
+    con.executemany("INSERT OR REPLACE INTO carburantes VALUES (?, ?)", [(p["NombreProducto"], int(p["IDProducto"])) for p in productos])
+ids = {n(r["nombre"]): r["id"] for r in con.execute("SELECT * FROM carburantes")}
+
+# 1. Descargar toda Espana y guardarla. Una lista a medias tambien sirve: actualiza lo que trae.
+fechas = {}   # carburante -> fecha del Ministerio, solo si ha venido nuestra provincia
+for producto in dict.fromkeys(P["producto"] for P in PERFILES):
+    pid = ids.get(n(producto))
+    if not pid:
+        print(now, "producto no encontrado:", producto); continue
+    lista = []
+    for ruta in (f"FiltroProducto/{pid}", f"FiltroProvinciaProducto/{PROVINCIA}/{pid}"):
+        d = get("/EstacionesTerrestres/" + ruta)
+        if d:
+            lista += [leer(e) for e in d["ListaEESSPrecio"] if num(e.get("PrecioProducto"))]
+        if any(e["provincia"] == PROVINCIA for e in lista):
+            fechas[pid] = d.get("Fecha", ""); break
+        # La nacional ha fallado o no trae nuestra provincia: se pide aparte.
+    if not lista:
+        print(now, producto, "sin datos; todo se queda como estaba"); continue
+    cambios, incompletas = bd.guardar(con, pid, lista, ahora)
+    print(now, producto, f"{len(lista)} gasolineras, {cambios} precios nuevos" + (f", provincias incompletas: {incompletas}" if incompletas else ""))
+
+# 2. Generar el JSON de cada perfil desde la base de datos.
 for P in PERFILES:
     pid = ids.get(n(P["producto"]))
-    if not pid:
-        print(now, P["ruta"] or "/", "producto no encontrado:", P["producto"]); continue
-    if pid not in cache:
-        d = get(f"/EstacionesTerrestres/FiltroProvinciaProducto/{PROVINCIA}/{pid}")
-        cache[pid] = d
-    d = cache[pid]
-    if not d:
-        print(now, P["ruta"] or "/", "sin datos; se mantiene el ultimo archivo"); continue
-    lista = [ficha(e) for e in d["ListaEESSPrecio"] if num(e.get("PrecioProducto"))]
-    # Lista incompleta: el Ministerio a veces devuelve solo una parte de las gasolineras.
-    # Si llegan menos del 90 % de las de la ultima vez buena, no se toca nada.
-    ref = estado.get(pid, 0)
-    if ref and len(lista) < ref * MINIMO:
-        print(now, P["ruta"] or "/", f"lista incompleta ({len(lista)} de ~{ref}); se mantiene el ultimo archivo"); continue
-    estado[pid] = len(lista)
+    if pid not in fechas: continue   # sin datos nuevos: se mantiene el ultimo archivo
     carpeta = os.path.join(BASE, P["ruta"])
     dest = os.path.join(carpeta, "gasolina.json")
     try:
         with open(dest) as fh: previo = json.load(fh).get("estaciones", {})
     except Exception:
         previo = {}
-    por_concello = {k: sorted((f for f in lista if n(f["municipio"]) == m), key=lambda f: f["precio"]) for k, (_, m) in CONCELLOS.items()}
+    lista = bd.vigentes(con, pid, PROVINCIA)   # ya ordenada por precio
+    por_concello = {k: [ficha(r) for r in lista if n(r["municipio"]) == m] for k, (_, m) in CONCELLOS.items()}
+    visto = {str(r["id"]): r["visto"] for r in lista}
+    cuentan = set(visto)   # las que no llevan dias sin aparecer
 
-    out = {"fecha": d.get("Fecha", ""), "generado": now, "idioma": P["idioma"], "titulo": P["titulo"],
+    out = {"fecha": fechas[pid], "generado": now, "idioma": P["idioma"], "titulo": P["titulo"],
            "producto": P["producto"], "modo": "minimos" if any("min" in s for s in P["estaciones"]) else "fijas",
            "estaciones": {}, "zonas": {}, "avisos": []}
     for s in P["estaciones"]:
@@ -105,24 +125,21 @@ for P in PERFILES:
             if not z: continue
             f = dict(z[0]); f["nombre"] = f"{f['rotulo'].title()} · {CONCELLOS[s['min']][0]}"; f["url"] = f["mapa"]
         else:
-            f = next((dict(x) for x in lista if x["id"] == s["id"]), None)
-            if not f:
-                # No viene en esta respuesta: se conserva el ultimo precio conocido, marcado.
-                f = previo.get(s["clave"])
-                if not f: continue
-                f = dict(f, sin_dato_nuevo=True)
-                out["estaciones"][s["clave"]] = f
-                print(P["ruta"] or "/", s["clave"], "-> sin dato nuevo; se mantiene", f.get("precio"), "visto", f.get("visto", "?"))
-                continue
+            r = bd.una(con, pid, int(s["id"]))
+            f = ficha(r) if r else previo.get(s["clave"])   # previo: solo si aun no esta en la base de datos
+            if not f: continue
+            if r: visto[f["id"]] = r["visto"]
             f["nombre"], f["url"] = s["nombre"], s["url"]
-        f["visto"] = now
+        if f["id"] in visto: f["visto"] = iso(visto[f["id"]])
+        if visto.get(f["id"]) != ahora: f["sin_dato_nuevo"] = True   # no venia en esta lista: es su ultimo precio conocido
         out["estaciones"][s["clave"]] = f
         print(P["ruta"] or "/", s["clave"], "->", f["rotulo"], f["direccion"], f["precio"])
     if not out["estaciones"]:
         print(now, P["ruta"] or "/", "ninguna gasolinera encontrada; se mantiene el ultimo archivo"); continue
 
     mias = {s["id"] for s in out["estaciones"].values()}
-    mejor = min(s["precio"] for s in out["estaciones"].values())
+    precios = [s["precio"] for s in out["estaciones"].values() if s["id"] in cuentan]
+    mejor = min(precios or [s["precio"] for s in out["estaciones"].values()])
     for k in P["zonas"]:
         z = [dict(f, mia=f["id"] in mias) for f in por_concello.get(k) or []]
         if not z: continue
@@ -136,5 +153,4 @@ for P in PERFILES:
     with open(dest + ".tmp", "w") as fh: json.dump(out, fh, ensure_ascii=False)
     os.replace(dest + ".tmp", dest)
 
-with open(ESTADO + ".tmp", "w") as fh: json.dump(estado, fh)
-os.replace(ESTADO + ".tmp", ESTADO)
+con.close()

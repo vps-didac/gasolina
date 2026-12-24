@@ -28,7 +28,7 @@ services:
     init: true                     # para que se detenga al momento en cada despliegue
     user: "1001:1001"              # el usuario ubuntu del VPS, dueño de la carpeta de datos
     network_mode: host             # solo sale a Internet; no escucha en ningún puerto
-    mem_limit: 128m
+    mem_limit: 256m
     environment:
       DATOS: /datos
     volumes:
