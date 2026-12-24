@@ -1,0 +1,31 @@
+name: Solo toca perfiles
+
+# Avisa si una PR de otra persona cambia algo más que perfiles/*.toml.
+#
+# pull_request_target ejecuta SIEMPRE la versión de main de este archivo, así que una PR no
+# puede trucar la comprobación. A cambio, aquí nunca se descarga ni se ejecuta código de la PR.
+
+on:
+  pull_request_target:
+
+permissions:
+  pull-requests: read
+
+jobs:
+  comprobar:
+    name: Solo añade o edita perfiles
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVOS: repos/${{ github.repository }}/pulls/${{ github.event.number }}/files
+        run: |
+          otros="$(gh api --paginate "$ARCHIVOS" --jq '.[] | select(
+            ((.status == "added" or .status == "modified") and
+             (.filename | test("\\Aperfiles/[a-z0-9-]+\\.toml\\z"))) | not) | 1' | wc -l)"
+          if [ "$otros" -gt 0 ]; then
+            echo "::error::Esta PR cambia $otros archivo(s) además de los perfiles, o borra alguno. Revísala entera antes de aceptarla."
+            exit 1
+          fi
+          echo "Solo añade o edita perfiles."

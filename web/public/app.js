@@ -1,25 +1,25 @@
 const TANK = 50;
 const T = {
   es: { months:["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"], official:"Dato oficial", nodate:"Sin fecha", refresh:"Actualizar",
-        cheapest:"Más barata", bestOf:"El mejor precio de tus 3", perL:"por litro", fill:"Llenar", liters:"litros",
-        save:(l,a,n)=>`Con ${l} L ahorras ${a} yendo a ${n}.`, same:"Mismo precio en las tres.", byZone:"Las más baratas por zona", mine:"TUYA",
-        count:(t,z,m)=>`${t} gasolineras en ${z} · media ${m}`, alert:z=>`Más barata en ${z}:`, alertTail:a=>`(${a} menos por litro que tu mejor opción).`,
+        cheapest:"Más barata", bestOf:n=>`El mejor precio de tus ${n}`, perL:"por litro", fill:"Llenar", liters:"litros",
+        save:(l,a,n)=>`Con ${l} L ahorras ${a} yendo a ${n}.`, same:"Mismo precio en todas.", byZone:"Las más baratas por zona", mine:"TUYA",
+        count:(t,z,m)=>`${t} gasolineras en ${z} · media ${m}`, alert:z=>`Más barata en ${z}:`, alertTail:(a,lejos)=>`(${a} menos por litro que ${lejos ? "la mejor de las tuyas en esa zona" : "tu mejor opción"}).`,
         ok:"Ninguna más barata cerca.", okTail:"Tus gasolineras tienen el mejor precio de la zona.", okMin:"Las más baratas de cada municipio.",
         cambio:q=>`Cambió ${q}`, hoy:h=>`hoy, ${h}`, ayer:"ayer", dias:n=>`hace ${n} días`, alMenos:f=>`Sin cambios desde al menos el ${f}`,
         viejo:n=>`${n} días sin cambiar de precio`, viejoMin:n=>`Al menos ${n} días sin cambiar de precio`, sinDato:f=>`Sin dato nuevo desde el ${f}`,
         evo:"Evolución", evoDe:g=>`Evolución del precio en ${g}`, rangos:["7 días","30 días","1 año","Todo"], cerrar:"Cerrar", mapa:"Ver en el mapa",
         minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial guardado desde el ${f}.`, fecha:"Detectado", precio:"Precio", dif:"Diferencia", primero:"primer dato",
-        nohist:"No se ha podido cargar el historial", nodata:"No hay datos todavía", foot:p=>`Precios oficiales de ${p} del Ministerio para la Transición Ecológica. El servidor los consulta cada 30 minutos; el botón Actualizar solo vuelve a leer el último dato guardado.` },
+        nohist:"No se ha podido cargar el historial", quiero:"¿Quieres una página como esta?", nodata:"No hay datos todavía", foot:p=>`Precios oficiales de ${p} del Ministerio para la Transición Ecológica. El servidor los consulta cada 30 minutos; el botón Actualizar solo vuelve a leer el último dato guardado.` },
   gl: { months:["xan","feb","mar","abr","mai","xuñ","xul","ago","set","out","nov","dec"], official:"Dato oficial", nodate:"Sen data", refresh:"Actualizar",
-        cheapest:"Máis barata", bestOf:"O mellor prezo das 3", perL:"por litro", fill:"Encher", liters:"litros",
-        save:(l,a,n)=>`Con ${l} L aforras ${a} indo a ${n}.`, same:"O mesmo prezo nas tres.", byZone:"As máis baratas por concello", mine:"TÚA",
-        count:(t,z,m)=>`${t} gasolineiras en ${z} · media ${m}`, alert:z=>`Máis barata en ${z}:`, alertTail:a=>`(${a} menos por litro ca túa mellor opción).`,
+        cheapest:"Máis barata", bestOf:n=>`O mellor prezo das ${n}`, perL:"por litro", fill:"Encher", liters:"litros",
+        save:(l,a,n)=>`Con ${l} L aforras ${a} indo a ${n}.`, same:"O mesmo prezo en todas.", byZone:"As máis baratas por concello", mine:"TÚA",
+        count:(t,z,m)=>`${t} gasolineiras en ${z} · media ${m}`, alert:z=>`Máis barata en ${z}:`, alertTail:(a,lejos)=>`(${a} menos por litro ${lejos ? "ca mellor das túas nesa zona" : "ca túa mellor opción"}).`,
         ok:"Ningunha máis barata preto.", okTail:"As túas gasolineiras teñen o mellor prezo da zona.", okMin:"As máis baratas de cada concello.",
         cambio:q=>`Cambiou ${q}`, hoy:h=>`hoxe, ${h}`, ayer:"onte", dias:n=>`hai ${n} días`, alMenos:f=>`Sen cambios desde polo menos o ${f}`,
         viejo:n=>`${n} días sen cambiar de prezo`, viejoMin:n=>`Polo menos ${n} días sen cambiar de prezo`, sinDato:f=>`Sen dato novo desde o ${f}`,
         evo:"Evolución", evoDe:g=>`Evolución do prezo en ${g}`, rangos:["7 días","30 días","1 ano","Todo"], cerrar:"Pechar", mapa:"Ver no mapa",
         minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial gardado desde o ${f}.`, fecha:"Detectado", precio:"Prezo", dif:"Diferenza", primero:"primeiro dato",
-        nohist:"Non se puido cargar o historial", nodata:"Aínda non hai datos", foot:p=>`Prezos oficiais de ${p} do Ministerio para a Transición Ecolóxica. O servidor consúltaos cada 30 minutos; o botón Actualizar só volve ler o último dato gardado.` },
+        nohist:"Non se puido cargar o historial", quiero:"Queres unha páxina coma esta?", nodata:"Aínda non hai datos", foot:p=>`Prezos oficiais de ${p} do Ministerio para a Transición Ecolóxica. O servidor consúltaos cada 30 minutos; o botón Actualizar só volve ler o último dato gardado.` },
 };
 const PNAME = { es: { "Gasolina 95 E5":"Gasolina 95 E5", "Gasóleo A habitual":"gasóleo A" }, gl: { "Gasolina 95 E5":"gasolina 95 E5", "Gasóleo A habitual":"gasóleo A" } };
 let L = T[document.documentElement.lang] || T.es;
@@ -60,7 +60,8 @@ function render() {
   document.getElementById("ico").href = ico; document.getElementById("fav").href = ico;
   document.getElementById("apptitle").content = ttl;
   document.getElementById("rlabel").textContent = L.refresh;
-  document.getElementById("foot").textContent = L.foot((PNAME[j.idioma] || PNAME.es)[j.producto] || j.producto || "Gasolina 95 E5");
+  document.getElementById("foot").innerHTML = esc(L.foot((PNAME[j.idioma] || PNAME.es)[j.producto] || j.producto || "Gasolina 95 E5")) +
+    ` <a href="https://github.com/vps-didac/gasolina/tree/main/perfiles" style="text-decoration:underline">${esc(L.quiero)}</a>`;
   document.getElementById("fecha").textContent = fechaTxt(j.fecha);
   const rows = Object.values(j.estaciones || {}).map(e => ({ ...e, name: e.nombre || title(e.rotulo), url: e.url || e.mapa, p: num(e.precio) }))
     .filter(e => e.p > 0).sort((a, b) => a.p - b.p);
@@ -70,7 +71,7 @@ function render() {
 
   const avisos = j.avisos || [];
   if (avisos.length) for (const a of avisos)
-    h += `<a class="alert" href="${esc(a.mapa)}"><span>⚠️</span><span><b>${esc(L.alert(a.zona))}</b> ${esc(title(a.rotulo))}, ${esc(title(a.direccion))}, a <b class="num">${eur(num(a.precio))}</b> ${esc(L.alertTail(eur(num(a.ahorro))))}${cambioHtml(a)}</span></a>`;
+    h += `<a class="alert" href="${esc(a.mapa)}"><span>⚠️</span><span><b>${esc(L.alert(a.zona))}</b> ${esc(title(a.rotulo))}, ${esc(title(a.direccion))}, a <b class="num">${eur(num(a.precio))}</b> ${esc(L.alertTail(eur(num(a.ahorro)), j.lejos))}${cambioHtml(a)}</span></a>`;
   else if (j.modo === "minimos")
     h += `<div class="alert ok"><span>✅</span><span><b>${esc(L.okMin)}</b></span></div>`;
   else
@@ -82,7 +83,7 @@ function render() {
     h += `<div class="card ${i === 0 ? "best" : ""}"><a class="go" href="${esc(e.url)}">
       <div>${i === 0 ? `<span class="tag">${esc(L.cheapest)}</span>` : `<span class="tag ghost">·</span>`}<div class="name" style="margin-top:8px">${esc(e.name)}</div><div class="addr">${esc(title(e.direccion))}</div></div>
       <div class="led num">${p3(e.p)}<small>€/L</small></div>
-      <div class="diff ${i === 0 ? "" : "gray"} num">${i === 0 ? esc(L.bestOf) : "+" + eur(d) + " " + L.perL}</div>
+      <div class="diff ${i === 0 ? "" : "gray"} num">${i === 0 ? (rows.length > 1 ? esc(L.bestOf(rows.length)) : "") : "+" + eur(d) + " " + L.perL}</div>
       <div class="bar" aria-hidden="true"><i style="width:${i === 0 ? 0 : Math.max(6, share * 100)}%"></i></div>
     </a><div class="pie">${cambioHtml(e)}${evoBtn(e, e.name, true)}</div></div>`;
   });
@@ -90,7 +91,7 @@ function render() {
 
   h += `<h2>${esc(L.fill)} ${TANK} ${esc(L.liters)}</h2><div class="tank">`;
   for (const e of rows) h += `<div><span class="${e === rows[0] ? "first" : ""}">${esc(e.name)}</span><span class="num ${e === rows[0] ? "first" : ""}">${eur(e.p * TANK, 2)}</span></div>`;
-  h += `</div><div class="meta">${spread > 0 ? esc(L.save(TANK, eur(spread * TANK, 2), rows[0].name)) : esc(L.same)}</div>`;
+  h += `</div><div class="meta">${j.lejos || rows.length < 2 ? "" : spread > 0 ? esc(L.save(TANK, eur(spread * TANK, 2), rows[0].name)) : esc(L.same)}</div>`;
 
   const zonas = j.zonas || {};
   if (Object.keys(zonas).length) {
