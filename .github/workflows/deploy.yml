@@ -1,0 +1,78 @@
+name: Test y deploy al VPS
+
+# No hace falta tocar nada de este archivo al estrenar un repo: el nombre del
+# proyecto que se le manda al VPS sale solo del nombre del repositorio.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:        # botón para desplegar a mano desde GitHub
+
+concurrency: deploy-${{ github.repository }}-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests, imágenes y web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Tests del actualizador (sin red, respuestas falsas)
+        run: python -m unittest discover -s tests -v
+
+      - name: Las imágenes construyen
+        run: docker compose build
+
+      - name: La web sirve la página y los datos
+        env:
+          GASOLINA_DATOS: ${{ github.workspace }}/datos-ci
+        run: |
+          mkdir -p datos-ci/public/abu
+          echo '{"prueba":1}' > datos-ci/public/gasolina.json
+          echo '{"prueba":2}' > datos-ci/public/abu/gasolina.json
+          docker compose up -d --wait web
+          for ruta in / /gasolina.json /icono-v2.png /abu/ /abu/gasolina.json; do
+            curl -fsS -o /dev/null -w "%{http_code} $ruta\n" "http://127.0.0.1:8787$ruta"
+          done
+
+  deploy:
+    name: Desplegar en el VPS
+    needs: test             # si los tests fallan, no se despliega
+    # is_template evita que la plantilla se despliegue a sí misma. En un repo
+    # creado a partir de ella es false, así que no hay que quitar nada.
+    if: github.event_name != 'pull_request' && !github.event.repository.is_template
+    runs-on: ubuntu-latest
+    steps:
+      - name: Unirse a Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Preparar SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      # La clave tiene comando forzado: lo único que llega al VPS es el nombre
+      # del repositorio, y el despachador se encarga del resto.
+      - name: Desplegar
+        env:
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: ssh -p 2222 -o BatchMode=yes -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" "${{ github.event.repository.name }}"

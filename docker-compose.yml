@@ -1,0 +1,36 @@
+name: gasolina
+
+services:
+  web:
+    build: ./web
+    container_name: gasolina-web
+    restart: unless-stopped
+    # Solo local: a Internet sale por el túnel de Cloudflare (gasoil -> localhost:8787).
+    ports:
+      - "127.0.0.1:${GASOLINA_PORT:-8787}:80"
+    mem_limit: 64m
+    volumes:
+      - ${GASOLINA_DATOS:-/home/ubuntu/apps/datos/gasolina}/public:/datos:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 60s
+      timeout: 5s
+      start_period: 10s
+      start_interval: 1s
+    logging: &logs
+      driver: json-file
+      options: { max-size: "2m", max-file: "3" }
+
+  updater:
+    build: ./updater
+    container_name: gasolina-updater
+    restart: unless-stopped
+    init: true                     # para que se detenga al momento en cada despliegue
+    user: "1001:1001"              # el usuario ubuntu del VPS, dueño de la carpeta de datos
+    network_mode: host             # solo sale a Internet; no escucha en ningún puerto
+    mem_limit: 128m
+    environment:
+      DATOS: /datos
+    volumes:
+      - ${GASOLINA_DATOS:-/home/ubuntu/apps/datos/gasolina}:/datos
+    logging: *logs

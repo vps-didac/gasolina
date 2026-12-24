@@ -1,0 +1,21 @@
+# Datos: viven en el volumen del VPS, nunca en el repositorio
+gasolina.json
+estado.json
+*.db
+*.db-*
+*.log
+log.txt
+datos*/
+
+# Secretos
+.env
+secrets.env
+
+# Python / editores / SO
+__pycache__/
+*.py[cod]
+.venv/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
