@@ -7,6 +7,7 @@ Precios oficiales de carburante de la provincia de A Coruña, publicados en
 updater/   actualizar.py consulta el Ministerio y escribe un gasolina.json por perfil;
            bd.py guarda los precios de toda España en SQLite;
            bucle.py lo lanza a las :00 y :30
+perfiles/  un archivo por página
 web/       nginx con las páginas (app.js y estilo.css son comunes); sirve del volumen los
            gasolina.json y el historial de cada gasolinera para las gráficas
 tests/     el actualizador entero contra un Ministerio falso
@@ -42,14 +43,17 @@ python -m unittest discover -s tests                    # tests, sin instalar na
 
 Cada push a `main` pasa los tests y se despliega solo (ver `vps-didac/plantilla-vps`).
 
-## Añadir un perfil
+## Añadir una página
 
-1. Copia un bloque de `PERFILES` en `updater/actualizar.py` y cambia la ruta, el idioma
-   (`es` o `gl`), el carburante y los concellos. Si falta un concello, añádelo a `CONCELLOS`.
-2. Crea `web/public/<ruta>/index.html` copiando el de `abu`, y cambia el título.
+Un archivo en `perfiles/`; la página se crea sola. Está explicado en [perfiles/README.md](perfiles/README.md).
+
+Antes de aceptar una PR de otra persona, comprueba que **Solo añade o edita perfiles** está en verde.
+Si no lo está, la PR cambia código que se ejecutará en el VPS: hay que revisarla entera.
 
 ## Ojo
 
 - La API falla a menudo: errores 503, listas vacías y listas a medias. Lo que viene se
   actualiza y lo que falta conserva su último precio (`sin_dato_nuevo` en las gasolineras fijas).
-- Un widget de iPhone lee `/gasolina.json` (`fecha` y `estaciones.*.precio`). No cambies esas claves.
+- Hay widgets que leen los `gasolina.json`. No cambies los campos de [WIDGET.md](WIDGET.md) ni las `clave` de `perfiles/principal.toml`.
+
+Licencia MIT.

@@ -22,7 +22,9 @@ services:
       options: { max-size: "2m", max-file: "3" }
 
   updater:
-    build: ./updater
+    build:
+      context: .                   # necesita también perfiles/
+      dockerfile: updater/Dockerfile
     container_name: gasolina-updater
     restart: unless-stopped
     init: true                     # para que se detenga al momento en cada despliegue

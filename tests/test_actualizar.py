@@ -5,6 +5,7 @@ import json
 import os
 import pathlib
 import runpy
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -13,12 +14,14 @@ from unittest import mock
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "updater"))
+import perfiles  # noqa: E402
+
 SCRIPT = str(RAIZ / "updater" / "actualizar.py")
 
 
-def eess(id_, rotulo, municipio, precio, provincia="15"):
+def eess(id_, rotulo, municipio, precio, provincia="15", lat="43,3", lon="-8,4"):
     return {"IDEESS": id_, "Rótulo": rotulo, "Dirección": "CALLE 1", "Municipio": municipio, "IDProvincia": provincia,
-            "PrecioProducto": precio, "Latitud": "43,3", "Longitud (WGS84)": "-8,4", "Horario": "L-D: 24H"}
+            "PrecioProducto": precio, "Latitud": lat, "Longitud (WGS84)": lon, "Horario": "L-D: 24H"}
 
 
 FIJAS = [eess("249", "GV OIL", "Teo", "1,299"),
@@ -38,6 +41,8 @@ class Ministerio(unittest.TestCase):
         self.datos = pathlib.Path(tmp.name)
 
         self.reloj = 1_800_000_000
+        self.perfiles = self.datos / "perfiles"
+        shutil.copytree(RAIZ / "perfiles", self.perfiles, ignore=lambda d, fs: [f for f in fs if f not in ("principal.toml", "abu.toml")])
 
     def pasada(self, lista, provincia=None, pasan=1800):
         """Una actualización. `lista` es la respuesta nacional y `provincia`, la de A Coruña."""
@@ -51,7 +56,7 @@ class Ministerio(unittest.TestCase):
                 d = {"Fecha": "24/12/2026 21:00:04",
                      "ListaEESSPrecio": (provincia or []) if "Provincia" in req.full_url else lista}
             return contextlib.closing(io.BytesIO(json.dumps(d).encode()))
-        with mock.patch.dict(os.environ, DATOS=str(self.datos)), \
+        with mock.patch.dict(os.environ, DATOS=str(self.datos), PERFILES=str(self.perfiles)), \
              mock.patch("urllib.request.urlopen", urlopen), \
              mock.patch("time.time", lambda: self.reloj), \
              contextlib.redirect_stdout(io.StringIO()):
@@ -74,7 +79,7 @@ class Ministerio(unittest.TestCase):
     def test_abu_lleva_la_mas_barata_de_cada_concello(self):
         self.pasada(COMPLETA)
         self.assertEqual({k: v["id"] for k, v in self.leer("abu")["estaciones"].items()},
-                         {"coruna": "645", "arteixo": "2000", "santiago": "15064"})
+                         {"a-coruna": "645", "arteixo": "2000", "santiago-de-compostela": "15064"})
 
     def test_aviso_de_mas_barata(self):
         self.pasada(COMPLETA + [eess("3000", "LOWCOST", "Teo", "1,200")])
@@ -92,7 +97,7 @@ class Ministerio(unittest.TestCase):
         j = self.leer()["estaciones"]
         self.assertEqual({k: v["precio"] for k, v in j.items()}, {"gvoil": 1.250, "plenergy": 1.277, "carbugal": 1.310})
         self.assertEqual([k for k, v in j.items() if v.get("sin_dato_nuevo")], ["plenergy", "carbugal"])
-        self.assertEqual(self.leer()["zonas"]["coruna"]["total"], 41)
+        self.assertEqual(self.leer()["zonas"]["a-coruna"]["total"], 41)
 
     def test_precio_igual_no_escribe_en_el_historial(self):
         for _ in range(5):
@@ -122,7 +127,7 @@ class Ministerio(unittest.TestCase):
         self.pasada(COMPLETA)
         self.pasada([], pasan=5 * DIA)
         self.pasada(RESTO[:5] + FIJAS[:1])      # vuelve, pero a medias
-        self.assertEqual(self.leer()["zonas"]["coruna"]["total"], 41)
+        self.assertEqual(self.leer()["zonas"]["a-coruna"]["total"], 41)
 
     def test_una_fija_se_muestra_siempre(self):
         self.pasada(COMPLETA)
@@ -131,9 +136,10 @@ class Ministerio(unittest.TestCase):
         self.assertEqual((c["precio"], c["sin_dato_nuevo"]), (1.310, True))
 
     def test_guarda_toda_espana_y_no_la_mezcla(self):
+        self.perfil("pepe", 'municipios = ["Teo, A Coruña"]')
         self.pasada(COMPLETA + MADRID + [eess("6000", "OTRA", "Teo", "0,900", "28")])
         self.assertEqual(self.sql("SELECT COUNT(*) FROM gasolineras WHERE provincia = 28"), [(21,)])
-        self.assertEqual(self.leer()["avisos"], [])
+        self.assertEqual(self.leer("pepe")["estaciones"]["teo"]["id"], "249")
 
     def test_si_falla_la_nacional_usa_la_provincia(self):
         self.pasada(COMPLETA + MADRID)
@@ -151,9 +157,76 @@ class Ministerio(unittest.TestCase):
         h = json.loads((self.datos / "public/historial/1/249.json").read_text())
         self.assertEqual(h, [[inicio, 1299], [self.reloj, 1250]])
 
-    def test_cada_perfil_tiene_su_pagina(self):
-        for p in self.pasada(COMPLETA)["PERFILES"]:
-            self.assertTrue((RAIZ / "web/public" / p["ruta"] / "index.html").is_file(), p["ruta"] or "/")
+    def perfil(self, nombre, texto):
+        (self.perfiles / f"{nombre}.toml").write_text('carburante = "gasolina 95"\n' + texto, encoding="utf-8")
+
+    def test_perfil_de_otra_provincia(self):
+        self.perfil("pepe", 'municipios = ["Madrid"]')
+        self.pasada(COMPLETA + MADRID)
+        j = self.leer("pepe")
+        self.assertEqual((j["modo"], j["idioma"], j["estaciones"]["madrid"]["id"]), ("minimos", "es", "5000"))
+
+    def test_perfil_mal_escrito_no_afecta_a_los_demas(self):
+        self.perfil("mal", "municipios = [")
+        self.perfil("otro", 'municipios = ["Narnia"]')
+        self.pasada(COMPLETA)
+        self.assertEqual(len(self.leer()["estaciones"]), 3)
+        self.assertFalse((self.datos / "public/otro").exists())
+
+    def test_borrar_un_perfil_retira_su_pagina(self):
+        self.perfil("pepe", 'municipios = ["Teo"]')
+        self.pasada(COMPLETA)
+        (self.perfiles / "pepe.toml").unlink()
+        self.pasada(COMPLETA)
+        self.assertFalse((self.datos / "public/pepe/gasolina.json").exists())
+        self.assertTrue((self.datos / "public/abu/gasolina.json").exists())
+
+    def test_no_compara_ciudades_lejanas(self):
+        pinto = eess("7000", "REPSOL", "Pinto", "1,500", "28", "40,24", "-3,70")
+        barata = eess("7001", "LOWCOST", "Pinto", "1,400", "28", "40,25", "-3,70")
+        self.perfil("chemi", 'municipios = ["Pinto", "A Coruña"]\ngasolineras = [7000, 645]')
+        self.pasada([e for e in COMPLETA if e["IDEESS"] != "645"] + [eess("645", "CARBUGAL", "Coruña (A)", "1,310"), pinto, barata])
+        j = self.leer("chemi")
+        self.assertTrue(j["lejos"])
+        self.assertEqual([(a["id"], a["ahorro"]) for a in j["avisos"]], [("7001", 0.1)])   # contra la de Pinto, no la de Coruña
+        self.assertFalse(self.leer()["lejos"])
+
+    def test_listas_para_hacerse_un_perfil(self):
+        self.pasada(COMPLETA + MADRID)
+        pub = self.datos / "public"
+        self.assertEqual(json.loads((pub / "municipios.json").read_text())["A Coruña"], [15])
+        self.assertEqual(json.loads((pub / "gasolineras/15.json").read_text())["Teo"][0]["id"], 249)
+
+
+class Perfiles(unittest.TestCase):
+    MUNIS = {"A Coruña": [15], "Pinto": [28], "Sada": [15, 31]}
+
+    def test_los_del_repositorio_se_leen(self):
+        buenos, errores = perfiles.leer_todos(RAIZ / "perfiles")
+        self.assertEqual(errores, {})
+        self.assertIn("principal", [p["nombre"] for p in buenos])
+
+    def test_buscar_municipio(self):
+        self.assertEqual(perfiles.bonito("Coruña (A)"), "A Coruña")
+        self.assertEqual(perfiles.bonito("Hospitalet de Llobregat (L')"), "L'Hospitalet de Llobregat")
+        self.assertEqual(perfiles.buscar("a coruna", self.MUNIS), ("A Coruña", 15))
+        self.assertEqual(perfiles.buscar("Sada, Navarra", self.MUNIS), ("Sada", 31))
+        with self.assertRaisesRegex(perfiles.Error, "varios municipios"):
+            perfiles.buscar("Sada", self.MUNIS)
+        with self.assertRaisesRegex(perfiles.Error, "A Coruña"):
+            perfiles.buscar("Coruña", self.MUNIS)
+
+    def test_rechaza_lo_que_no_vale(self):
+        bien = 'carburante = "gasolina 95"\nmunicipios = ["Teo"]\n'
+        casos = [("historial", bien), ("Pepe", bien), ("pepe", 'municipios = ["Teo"]'), ("pepe", bien + "color = 1"),
+                 ("pepe", 'carburante = "gasolina 95"\nmunicipios = ["a", "b", "c", "d"]'), ("pepe", bien + "gasolineras = [1, 1]"),
+                 ("pepe", bien + "gasolineras = [1, 2, 3, 4]"), ("pepe", bien + 'gasolineras = [{ id = 1, mapa = "javascript:x" }]')]
+        with tempfile.TemporaryDirectory() as d:
+            for nombre, texto in casos:
+                f = pathlib.Path(d) / f"{nombre}.toml"
+                f.write_text(texto, encoding="utf-8")
+                with self.subTest(nombre=nombre, texto=texto), self.assertRaises(perfiles.Error):
+                    perfiles.leer(f)
 
 
 class Bucle(unittest.TestCase):

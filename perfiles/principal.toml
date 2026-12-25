@@ -1,0 +1,11 @@
+# La página principal: gasoil.thehashcode.org/
+idioma     = "es"
+carburante = "gasolina 95"
+municipios = ["Teo", "Santiago de Compostela", "A Coruña"]
+
+# "clave" es el nombre que usa el widget del iPhone: no cambiar.
+gasolineras = [
+  { id = 249,   clave = "gvoil",    nombre = "Gvoil Teo",         mapa = "https://maps.app.goo.gl/8isYyeWALEWarYYcA" },
+  { id = 15064, clave = "plenergy", nombre = "Plenergy Santiago", mapa = "https://maps.app.goo.gl/sezJ2yPw4N9DZVWt8" },
+  { id = 645,   clave = "carbugal", nombre = "Carbugal Coliseum", mapa = "https://maps.app.goo.gl/xWD2spJH1hCxudsh8" },
+]

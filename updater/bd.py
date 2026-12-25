@@ -125,6 +125,17 @@ def una(con, carburante, gasolinera):
                        "WHERE a.carburante = ? AND a.gasolinera = ?", (carburante, gasolinera)).fetchone()
 
 
+def municipios(con):
+    """{provincia: {municipio: [{id, rotulo, direccion}]}} de las gasolineras que cuentan."""
+    out = {}
+    for r in con.execute(f"""SELECT id, rotulo, direccion, municipio, provincia FROM gasolineras WHERE id IN
+          (SELECT a.gasolinera {DESDE_ACTUAL} WHERE {VIGENTE})
+          ORDER BY provincia, municipio, id"""):
+        out.setdefault(r["provincia"], {}).setdefault(r["municipio"], []).append(
+            {"id": r["id"], "rotulo": r["rotulo"], "direccion": r["direccion"]})
+    return out
+
+
 def historial(con, carburante, gasolinera):
     """Cambios de precio de una gasolinera: [[segundos Unix, milésimas], ...]."""
     return [list(r) for r in con.execute(

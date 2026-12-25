@@ -3,9 +3,10 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-WORKDIR /app
+WORKDIR /app/updater
 
 # Solo biblioteca estándar: no hay dependencias que instalar.
-COPY actualizar.py bd.py bucle.py ./
+COPY updater/*.py ./
+COPY perfiles/ /app/perfiles/
 
 CMD ["python", "bucle.py"]

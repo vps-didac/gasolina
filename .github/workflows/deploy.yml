@@ -28,6 +28,9 @@ jobs:
       - name: Tests del actualizador (sin red, respuestas falsas)
         run: python -m unittest discover -s tests -v
 
+      - name: Los perfiles están bien escritos
+        run: python updater/perfiles.py
+
       - name: Las imágenes construyen
         run: docker compose build
 
