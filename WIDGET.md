@@ -65,3 +65,5 @@ Estos campos no van a cambiar. Puede haber otros; ignóralos.
 | `estaciones.*.sin_dato_nuevo` | `true` si es el último precio conocido y no uno de la última lista |
 | `lejos` | `true` si hay más de 100 km entre tus gasolineras: no tiene sentido hablar de ahorro |
 | `avisos` | Gasolineras más baratas cerca de las tuyas: `rotulo`, `direccion`, `precio`, `zona`, `ahorro` |
+| `clubes` | Descuentos de club del perfil, por ejemplo `["carrefour"]`. Puede no venir |
+| `perfil` | El perfil tal como está escrito: `idioma`, `carburante`, `municipios`, `gasolineras`, `clubes`. Lo usa el editor de la web |
