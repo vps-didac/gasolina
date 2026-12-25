@@ -179,6 +179,7 @@ class Ministerio(unittest.TestCase):
         (self.perfiles / "pepe.toml").unlink()
         self.pasada(COMPLETA)
         self.assertFalse((self.datos / "public/pepe/gasolina.json").exists())
+        self.assertFalse((self.datos / "public/pepe/todas.json").exists())
         self.assertTrue((self.datos / "public/abu/gasolina.json").exists())
 
     def test_no_compara_ciudades_lejanas(self):
@@ -190,6 +191,12 @@ class Ministerio(unittest.TestCase):
         self.assertTrue(j["lejos"])
         self.assertEqual([(a["id"], a["ahorro"]) for a in j["avisos"]], [("7001", 0.1)])   # contra la de Pinto, no la de Coruña
         self.assertFalse(self.leer()["lejos"])
+
+    def test_todas_las_gasolineras_para_el_buscador(self):
+        self.pasada(COMPLETA)
+        todas = json.loads((self.datos / "public/todas.json").read_text(encoding="utf-8"))
+        self.assertEqual((len(todas["a-coruna"]), len(todas["teo"])), (41, 1))
+        self.assertTrue((self.datos / "public/abu/todas.json").exists())
 
     def test_listas_para_hacerse_un_perfil(self):
         self.pasada(COMPLETA + MADRID)

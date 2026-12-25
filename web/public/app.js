@@ -9,7 +9,9 @@ const T = {
         viejo:n=>`${n} días sin cambiar de precio`, viejoMin:n=>`Al menos ${n} días sin cambiar de precio`, sinDato:f=>`Sin dato nuevo desde el ${f}`,
         evo:"Evolución", evoDe:g=>`Evolución del precio en ${g}`, rangos:["7 días","30 días","1 año","Todo"], cerrar:"Cerrar", mapa:"Ver en el mapa",
         minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial guardado desde el ${f}.`, fecha:"Detectado", precio:"Precio", dif:"Diferencia", primero:"primer dato",
-        nohist:"No se ha podido cargar el historial", quiero:"¿Quieres una página como esta?", nodata:"No hay datos todavía", foot:p=>`Precios oficiales de ${p} del Ministerio para la Transición Ecológica. El servidor los consulta cada 30 minutos; el botón Actualizar solo vuelve a leer el último dato guardado.` },
+        nohist:"No se ha podido cargar el historial", quiero:"¿Quieres una página como esta?", nodata:"No hay datos todavía",
+        desc:"Descuento", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaje de descuento",e:"Saldo que tienes (€)"}, echar:"Voy a echar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Ahorras", tesale:"Te sale a", quitar:"Quitar descuento", local:"El descuento se guarda solo en este dispositivo.",
+        condesc:p=>`Con descuento: ${p} €/L`, condescE:(p,a)=>`Echando ${a}: ${p} €/L`, incluye:"Con tus descuentos.", buscar:"Buscar gasolinera por nombre o calle", todas:n=>`Ver las ${n}`, menos:"Ver menos", nada:"Ninguna coincide.", nolista:"No se ha podido cargar la lista", foot:p=>`Precios oficiales de ${p} del Ministerio para la Transición Ecológica. El servidor los consulta cada 30 minutos; el botón Actualizar solo vuelve a leer el último dato guardado.` },
   gl: { months:["xan","feb","mar","abr","mai","xuñ","xul","ago","set","out","nov","dec"], official:"Dato oficial", nodate:"Sen data", refresh:"Actualizar",
         cheapest:"Máis barata", bestOf:n=>`O mellor prezo das ${n}`, perL:"por litro", fill:"Encher", liters:"litros",
         save:(l,a,n)=>`Con ${l} L aforras ${a} indo a ${n}.`, same:"O mesmo prezo en todas.", byZone:"As máis baratas por concello", mine:"TÚA",
@@ -19,7 +21,9 @@ const T = {
         viejo:n=>`${n} días sen cambiar de prezo`, viejoMin:n=>`Polo menos ${n} días sen cambiar de prezo`, sinDato:f=>`Sen dato novo desde o ${f}`,
         evo:"Evolución", evoDe:g=>`Evolución do prezo en ${g}`, rangos:["7 días","30 días","1 ano","Todo"], cerrar:"Pechar", mapa:"Ver no mapa",
         minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial gardado desde o ${f}.`, fecha:"Detectado", precio:"Prezo", dif:"Diferenza", primero:"primeiro dato",
-        nohist:"Non se puido cargar o historial", quiero:"Queres unha páxina coma esta?", nodata:"Aínda non hai datos", foot:p=>`Prezos oficiais de ${p} do Ministerio para a Transición Ecolóxica. O servidor consúltaos cada 30 minutos; o botón Actualizar só volve ler o último dato gardado.` },
+        nohist:"Non se puido cargar o historial", quiero:"Queres unha páxina coma esta?", nodata:"Aínda non hai datos",
+        desc:"Desconto", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaxe de desconto",e:"Saldo que tes (€)"}, echar:"Vou botar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Aforras", tesale:"Sáeche a", quitar:"Quitar desconto", local:"O desconto gárdase só neste dispositivo.",
+        condesc:p=>`Con desconto: ${p} €/L`, condescE:(p,a)=>`Botando ${a}: ${p} €/L`, incluye:"Cos teus descontos.", buscar:"Buscar gasolineira por nome ou rúa", todas:n=>`Ver as ${n}`, menos:"Ver menos", nada:"Ningunha coincide.", nolista:"Non se puido cargar a lista", foot:p=>`Prezos oficiais de ${p} do Ministerio para a Transición Ecolóxica. O servidor consúltaos cada 30 minutos; o botón Actualizar só volve ler o último dato gardado.` },
 };
 const PNAME = { es: { "Gasolina 95 E5":"Gasolina 95 E5", "Gasóleo A habitual":"gasóleo A" }, gl: { "Gasolina 95 E5":"gasolina 95 E5", "Gasóleo A habitual":"gasóleo A" } };
 let L = T[document.documentElement.lang] || T.es;
@@ -85,31 +89,139 @@ function render() {
       <div class="led num">${p3(e.p)}<small>€/L</small></div>
       <div class="diff ${i === 0 ? "" : "gray"} num">${i === 0 ? (rows.length > 1 ? esc(L.bestOf(rows.length)) : "") : "+" + eur(d) + " " + L.perL}</div>
       <div class="bar" aria-hidden="true"><i style="width:${i === 0 ? 0 : Math.max(6, share * 100)}%"></i></div>
-    </a><div class="pie">${cambioHtml(e)}${evoBtn(e, e.name, true)}</div></div>`;
+    </a>${descHtml(e.id, e.p)}<div class="pie">${cambioHtml(e)}<span class="botones">${descBtn(e, e.name, e.p)}${evoBtn(e, e.name, true)}</span></div></div>`;
   });
   h += `</div>`;
 
+  const llenar = rows.map(e => ({ ...e, desc: descuento(e.id), coste: e.p * TANK - rebaja(descuento(e.id), e.p, TANK) })).sort((x, y) => x.coste - y.coste);
+  const ahorro = llenar[llenar.length - 1].coste - llenar[0].coste;
   h += `<h2>${esc(L.fill)} ${TANK} ${esc(L.liters)}</h2><div class="tank">`;
-  for (const e of rows) h += `<div><span class="${e === rows[0] ? "first" : ""}">${esc(e.name)}</span><span class="num ${e === rows[0] ? "first" : ""}">${eur(e.p * TANK, 2)}</span></div>`;
-  h += `</div><div class="meta">${j.lejos || rows.length < 2 ? "" : spread > 0 ? esc(L.save(TANK, eur(spread * TANK, 2), rows[0].name)) : esc(L.same)}</div>`;
+  llenar.forEach((e, i) => h += `<div><span class="${i ? "" : "first"}">${esc(e.name)}${e.desc ? `<span class="mine">${esc(L.desc)}</span>` : ""}</span><span class="num ${i ? "" : "first"}">${eur(e.coste, 2)}</span></div>`);
+  h += `</div><div class="meta">${llenar.some(e => e.desc) ? esc(L.incluye) + " " : ""}${j.lejos || rows.length < 2 ? "" : ahorro >= 0.005 ? esc(L.save(TANK, eur(ahorro, 2), llenar[0].name)) : esc(L.same)}</div>`;
 
   const zonas = j.zonas || {};
   if (Object.keys(zonas).length) {
     if (!zonas[zonaSel]) zonaSel = Object.keys(zonas)[0];
-    h += `<h2>${esc(L.byZone)}</h2><div class="tabs">`;
+    h += `<h2>${esc(L.byZone)}</h2><input class="buscar" id="buscar" type="search" autocomplete="off" placeholder="${esc(L.buscar)}" aria-label="${esc(L.buscar)}" value="${esc(busqueda)}"><div class="tabs">`;
     for (const [k, z] of Object.entries(zonas)) h += `<button class="tab ${k === zonaSel ? "on" : ""}" data-z="${k}">${esc(z.nombre)}</button>`;
     const z = zonas[zonaSel];
-    h += `</div><div class="list">`;
-    z.top.forEach((f, i) => {
-      h += `<div class="fila"><a class="item ${i === 0 ? "cheap" : ""}" href="${esc(f.mapa)}"><span class="rank">${i + 1}</span>
-        <span><b>${esc(title(f.rotulo))}</b>${f.mia && j.modo !== "minimos" ? `<span class="mine">${esc(L.mine)}</span>` : ""}<div class="dim" style="font-size:13px">${esc(title(f.direccion))}</div>${cambioHtml(f)}</span>
-        <span class="p num">${p3(num(f.precio))}</span></a>${evoBtn(f, title(f.rotulo), false)}</div>`;
-    });
-    h += `</div><div class="meta num">${esc(L.count(z.total, z.nombre, eur(num(z.media))))}</div>`;
+    h += `</div><div class="list" id="lista"></div><button class="btn mas" id="mas" hidden></button><div class="meta num">${esc(L.count(z.total, z.nombre, eur(num(z.media))))}</div>`;
   }
   out.innerHTML = h;
-  out.querySelectorAll(".tab").forEach(b => b.onclick = () => { zonaSel = b.dataset.z; render(); });
-  out.querySelectorAll(".evo").forEach(b => b.onclick = () => abrirEvolucion(b.dataset));
+  out.querySelectorAll(".tab").forEach(b => b.onclick = () => { zonaSel = b.dataset.z; busqueda = ""; render(); });
+  conectar(out);
+  const buscar = document.getElementById("buscar");
+  if (buscar) {
+    buscar.oninput = () => { busqueda = buscar.value; pintarLista(); };
+    document.getElementById("mas").onclick = () => { verTodas = !verTodas; pintarLista(); };
+    pintarLista();
+  }
+}
+
+// ---- Descuentos -----------------------------------------------------------
+// Son de cada persona: se guardan en este navegador y nunca salen de él.
+const lee = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const guarda = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const clave = id => `desc:${data.carburante}:${id}`;
+const descuento = id => { const d = lee(clave(id)); return d && d.v > 0 && "cpe".includes(d.t) ? d : null; };
+const importe = () => lee("echar") || 20;   // euros marcados en el surtidor
+
+// Cuánto se ahorra al echar `litros` a `precio` €/L.
+function rebaja(d, precio, litros) {
+  if (!d) return 0;
+  const total = precio * litros;
+  return Math.min(total, d.t === "c" ? d.v / 100 * litros : d.t === "p" ? total * d.v / 100 : d.v);
+}
+function descHtml(id, precio) {
+  const d = descuento(id);
+  if (!d) return "";
+  const euros = importe(), litros = euros / precio, p = p3((euros - rebaja(d, precio, litros)) / litros);
+  return `<span class="condesc num">${esc(d.t === "e" ? L.condescE(p, eur(euros, 0)) : L.condesc(p))}</span>`;
+}
+const PCT = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>`;
+const descBtn = (f, nombre, precio, texto) => `<button class="evo calc ${descuento(f.id) ? "on" : ""}" data-id="${esc(f.id)}" data-n="${esc(nombre)}" data-d="${esc(title(f.direccion))}" data-p="${precio}" aria-label="${esc(L.desc + ": " + nombre)}">${PCT}${texto ? esc(L.desc) : ""}</button>`;
+
+function abrirDescuento({ id, n, d, p }) {
+  const dlg = document.getElementById("calc"), precio = +p;
+  let desc = descuento(id), tipo = desc ? desc.t : "c";
+  dlg.innerHTML = `<header><div><h2>${esc(n)}</h2><div class="sub gray">${esc(d)} · <span class="num">${eur(precio)}</span></div></div><button class="btn" data-x>${esc(L.cerrar)}</button></header>
+    <div class="tabs">${Object.entries(L.tipos).map(([k, t]) => `<button class="tab" data-t="${k}">${esc(t)}</button>`).join("")}</div>
+    <label class="campo"><span></span><input type="text" inputmode="decimal" autocomplete="off" value="${desc ? String(desc.v).replace(".", ",") : ""}"></label>
+    <label class="campo"><span>${esc(L.echar)} <b class="num" data-euros></b></span><input type="range" min="5" max="120" step="1" value="${importe()}"></label>
+    <dl class="res num"></dl>
+    <button class="btn" data-q>${esc(L.quitar)}</button><p class="meta">${esc(L.local)}</p>`;
+  const [campo, barra] = dlg.querySelectorAll("input");
+  const pintar = () => {
+    dlg.querySelectorAll("[data-t]").forEach(b => { b.classList.toggle("on", b.dataset.t === tipo); b.setAttribute("aria-pressed", b.dataset.t === tipo); });
+    campo.previousElementSibling.textContent = L.campos[tipo];
+    const euros = +barra.value, litros = euros / precio, ahorro = rebaja(desc, precio, litros);
+    dlg.querySelector("[data-euros]").textContent = `${eur(euros, 0)} (${litros.toFixed(1).replace(".", ",")} L)`;
+    dlg.querySelector(".res").innerHTML = `<div><dt>${esc(L.pagas)}</dt><dd>${eur(euros - ahorro, 2)}</dd></div><div><dt>${esc(L.ahorras)}</dt><dd>${eur(ahorro, 2)}</dd></div><div class="final"><dt>${esc(L.tesale)}</dt><dd>${p3((euros - ahorro) / litros)} €/L</dd></div>`;
+    dlg.querySelector("[data-q]").hidden = !desc;
+  };
+  const cambiar = () => {
+    const v = num(campo.value), max = { c: 100, p: 100, e: 1000 }[tipo];
+    desc = v > 0 && v <= max ? { t: tipo, v } : null;
+    guarda(clave(id), desc);
+    pintar();
+  };
+  campo.oninput = cambiar;
+  barra.oninput = () => { guarda("echar", +barra.value); pintar(); };
+  dlg.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { if (b.dataset.t !== tipo) { tipo = b.dataset.t; campo.value = ""; cambiar(); } });
+  dlg.querySelector("[data-q]").onclick = () => { campo.value = ""; cambiar(); };
+  dlg.querySelector("[data-x]").onclick = () => dlg.close();
+  dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+  dlg.onclose = render;
+  pintar();
+  dlg.showModal();
+}
+
+// ---- Buscar entre todas las gasolineras de tus municipios -----------------
+let todas = null, busqueda = "", verTodas = false;
+const plano = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+async function cargarTodas() {
+  if (!todas) {
+    const r = await fetch("todas.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    todas = await r.json();
+  }
+  return todas;
+}
+
+function filaHtml(f, i, mias) {
+  const precio = num(f.precio), nombre = title(f.rotulo);
+  return `<div class="fila"><a class="item ${i === 0 ? "cheap" : ""}" href="${esc(f.mapa)}"><span class="rank">${i + 1}</span>
+    <span><b>${esc(nombre)}</b>${mias ? `<span class="mine">${esc(L.mine)}</span>` : ""}<div class="dim" style="font-size:13px">${esc(title(f.direccion))}</div>${cambioHtml(f)}${descHtml(f.id, precio)}</span>
+    <span class="p num">${p3(precio)}</span></a><span class="botones">${descBtn(f, nombre, precio)}${evoBtn(f, nombre, false)}</span></div>`;
+}
+
+// Pinta la lista de la zona sin redibujar la página, para no quitar el foco al buscador.
+async function pintarLista() {
+  const el = document.getElementById("lista"), mas = document.getElementById("mas");
+  if (!el) return;
+  const z = data.zonas[zonaSel], q = plano(busqueda.trim());
+  let filas = z.top, aviso = "";
+  if (q || verTodas) {
+    try {
+      const t = await cargarTodas();
+      // Al buscar se mira en todos tus municipios, no solo en la pestaña abierta.
+      filas = q ? Object.values(t).flat().filter(f => plano(`${f.rotulo} ${f.direccion}`).includes(q)).sort((a, b) => a.precio - b.precio).slice(0, 30)
+                : t[zonaSel] || z.top;
+    } catch (e) { aviso = `${L.nolista} (${e.message}).`; }
+    if (q !== plano(busqueda.trim()) || !el.isConnected) return;   // se ha seguido escribiendo
+  }
+  const mias = new Set(data.modo === "minimos" ? [] : Object.values(data.estaciones).map(e => e.id));
+  el.innerHTML = filas.map((f, i) => filaHtml(f, i, mias.has(f.id))).join("") || `<div class="item dim">${esc(L.nada)}</div>`;
+  if (aviso) el.insertAdjacentHTML("beforeend", `<div class="item err">${esc(aviso)}</div>`);
+  mas.textContent = verTodas ? L.menos : L.todas(z.total);
+  mas.hidden = !!q || z.total <= z.top.length;
+  conectar(el);
+}
+
+function conectar(el) {
+  el.querySelectorAll(".evo:not(.calc)").forEach(b => b.onclick = () => abrirEvolucion(b.dataset));
+  el.querySelectorAll(".calc").forEach(b => b.onclick = () => abrirDescuento(b.dataset));
 }
 
 // ---- Ventana de evolución -------------------------------------------------
@@ -190,6 +302,7 @@ async function load() {
     const r = await fetch("gasolina.json?t=" + Date.now(), { cache: "no-store" });
     if (!r.ok) throw new Error("HTTP " + r.status);
     data = await r.json();
+    todas = null;
     render();
   } catch (e) {
     document.getElementById("out").innerHTML = `<div class="err">${esc(L.nodata)} (${esc(e.message)}).</div>`;
