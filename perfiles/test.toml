@@ -1,0 +1,5 @@
+idioma     = "es"
+carburante = "gasóleo A"
+municipios = ["Carballo", "Ames", "Camariñas"]
+
+clubes = ["carrefour"]
