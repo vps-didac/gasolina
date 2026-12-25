@@ -2,11 +2,11 @@ name: Solo toca perfiles
 
 # Avisa si una PR de otra persona cambia algo más que perfiles/*.toml.
 #
-# pull_request_target ejecuta SIEMPRE la versión de main de este archivo, así que una PR no
-# puede trucar la comprobación. A cambio, aquí nunca se descarga ni se ejecuta código de la PR.
+# Es una ayuda, no una garantía: una PR podría cambiar también este archivo. Antes de aceptar,
+# mira en "Files changed" que solo haya un perfiles/<apodo>.toml.
 
 on:
-  pull_request_target:
+  pull_request:
 
 permissions:
   pull-requests: read

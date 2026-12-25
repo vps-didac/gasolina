@@ -47,8 +47,9 @@ Cada push a `main` pasa los tests y se despliega solo (ver `vps-didac/plantilla-
 
 Un archivo en `perfiles/`; la página se crea sola. Está explicado en [perfiles/README.md](perfiles/README.md).
 
-Antes de aceptar una PR de otra persona, comprueba que **Solo añade o edita perfiles** está en verde.
-Si no lo está, la PR cambia código que se ejecutará en el VPS: hay que revisarla entera.
+Antes de aceptar una PR de otra persona, mira en **Files changed** que solo haya un `perfiles/<apodo>.toml`.
+La comprobación **Solo añade o edita perfiles** avisa si hay algo más: ese código se ejecutaría en el VPS y hay
+que revisarlo entero.
 
 ## Ojo
 
