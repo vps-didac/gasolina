@@ -19,6 +19,7 @@ CARBURANTES = {   # como se escribe en el perfil -> (nombre del Ministerio, tít
     "gasolina 95": ("Gasolina 95 E5", "Gasolina 95"),
     "gasóleo A": ("Gasóleo A habitual", "Gasóleo"),
 }
+CLUBES = ("carrefour",)   # el porcentaje de cada uno está en web/public/app.js
 RESERVADOS = {"historial", "gasolineras", "municipios", "healthz"}   # rutas que ya usa la web
 CORTOS = {"Santiago de Compostela": "Santiago"}
 PROVINCIAS = dict(enumerate(
@@ -76,7 +77,7 @@ def leer(ruta):
         d = tomllib.loads(ruta.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         raise Error(f"el archivo no se puede leer: {e}")
-    sobra = set(d) - {"idioma", "carburante", "municipios", "gasolineras", "club_carrefour"}
+    sobra = set(d) - {"idioma", "carburante", "municipios", "gasolineras", "clubes"}
     if sobra:
         raise Error(f"no se conoce «{sorted(sobra)[0]}»")
     if d.get("idioma", "es") not in IDIOMAS:
@@ -89,9 +90,9 @@ def leer(ruta):
         raise Error(f"municipios tiene que ser una lista de 1 a {MAXIMO} nombres")
     if not isinstance(gas, list) or len(gas) > MAXIMO:
         raise Error(f"gasolineras tiene que ser una lista de {MAXIMO} como máximo")
-    club = d.get("club_carrefour", 0)
-    if type(club) not in (int, float) or not 0 <= club <= 20:
-        raise Error("club_carrefour es el porcentaje que te devuelve, por ejemplo 8")
+    clubes = d.get("clubes", [])
+    if not isinstance(clubes, list) or not all(c in CLUBES for c in clubes):
+        raise Error("clubes tiene que ser una lista con: " + ", ".join(f"«{c}»" for c in CLUBES))
     fijas = []
     for g in gas:
         g = {"id": g} if isinstance(g, int) else g
@@ -105,7 +106,7 @@ def leer(ruta):
         raise Error("hay una gasolinera repetida")
     return {"nombre": nombre, "ruta": "" if nombre == "principal" else nombre, "idioma": d.get("idioma", "es"),
             "producto": CARBURANTES[carb][0], "titulo": CARBURANTES[carb][1], "municipios": munis, "gasolineras": fijas,
-            "club_carrefour": club}
+            "clubes": clubes}
 
 
 def leer_todos(carpeta):

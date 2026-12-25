@@ -116,3 +116,7 @@ input[type=range] { width:100%; height:32px; accent-color:var(--green); }
 .res .final dd { color:var(--green); font-size:20px; }
 .mas { display:flex; margin:10px auto 0; }
 .mas[hidden], .btn[hidden] { display:none; }
+.condesc.aviso { color:var(--amber); }
+.club { display:flex; gap:12px; align-items:flex-start; background:#ECEEF10A; border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:14px; cursor:pointer; }
+.club input { flex:none; width:22px; height:22px; margin:0; accent-color:var(--green); }
+.club small { display:block; font-size:13px; color:var(--gray); }

@@ -174,10 +174,10 @@ class Ministerio(unittest.TestCase):
         self.assertFalse((self.datos / "public/otro").exists())
 
     def test_club_carrefour_del_perfil(self):
-        self.perfil("pepe", 'municipios = ["Teo"]\nclub_carrefour = 8')
+        self.perfil("pepe", 'municipios = ["Teo"]\nclubes = ["carrefour"]')
         self.pasada(COMPLETA)
-        self.assertEqual(self.leer("pepe")["club_carrefour"], 8)
-        self.assertNotIn("club_carrefour", self.leer())
+        self.assertEqual(self.leer("pepe")["clubes"], ["carrefour"])
+        self.assertNotIn("clubes", self.leer())
 
     def test_borrar_un_perfil_retira_su_pagina(self):
         self.perfil("pepe", 'municipios = ["Teo"]')
@@ -231,7 +231,7 @@ class Perfiles(unittest.TestCase):
 
     def test_rechaza_lo_que_no_vale(self):
         bien = 'carburante = "gasolina 95"\nmunicipios = ["Teo"]\n'
-        casos = [("historial", bien), ("Pepe", bien), ("pepe", 'municipios = ["Teo"]'), ("pepe", bien + "color = 1"), ("pepe", bien + "club_carrefour = true"),
+        casos = [("historial", bien), ("Pepe", bien), ("pepe", 'municipios = ["Teo"]'), ("pepe", bien + "color = 1"), ("pepe", bien + 'clubes = ["otro"]'),
                  ("pepe", 'carburante = "gasolina 95"\nmunicipios = ["a", "b", "c", "d"]'), ("pepe", bien + "gasolineras = [1, 1]"),
                  ("pepe", bien + "gasolineras = [1, 2, 3, 4]"), ("pepe", bien + 'gasolineras = [{ id = 1, mapa = "javascript:x" }]')]
         with tempfile.TemporaryDirectory() as d:

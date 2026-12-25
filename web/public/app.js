@@ -1,4 +1,8 @@
 const TANK = 50;
+// Descuentos públicos de cada marca. Si cambian, se cambian solo aquí y les llega a todas las páginas.
+const CLUBES = [
+  { id: "carrefour", nombre: "Club Carrefour", marca: /carrefour/i, pct: 8 },   // carrefour.es/clubcarrefour, visto el 25/12/2026
+];
 const T = {
   es: { months:["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"], official:"Dato oficial", nodate:"Sin fecha", refresh:"Actualizar",
         cheapest:"Más barata", bestOf:n=>`El mejor precio de tus ${n}`, perL:"por litro", fill:"Llenar", liters:"litros",
@@ -10,7 +14,7 @@ const T = {
         evo:"Evolución", evoDe:g=>`Evolución del precio en ${g}`, rangos:["7 días","30 días","1 año","Todo"], cerrar:"Cerrar", mapa:"Ver en el mapa",
         minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial guardado desde el ${f}.`, fecha:"Detectado", precio:"Precio", dif:"Diferencia", primero:"primer dato",
         nohist:"No se ha podido cargar el historial", quiero:"¿Quieres una página como esta?", nodata:"No hay datos todavía",
-        desc:"Descuento", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaje de descuento",e:"Saldo que tienes (€)"}, echar:"Voy a echar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Ahorras", tesale:"Te sale a", quitar:"Quitar descuento", local:"El descuento se guarda solo en este dispositivo.", conclub:(v,p)=>`Club Carrefour ${String(v).replace(".", ",")} %: ${p} €/L`, tecuesta:"Te cuesta", cheque:"Club Carrefour lo devuelve en el ChequeAhorro: en el surtidor pagas el precio completo.",
+        desc:"Descuento", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaje de descuento",e:"Saldo que tienes (€)"}, echar:"Voy a echar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Ahorras", tesale:"Te sale a", quitar:"Quitar descuento", local:"El descuento se guarda solo en este dispositivo.", conclub:(n,v,p,si)=>si ? `Con ${n}: ${p} €/L` : `Si tienes ${n} (${v} %): ${p} €/L`, tengo:(n,v)=>`Tengo ${n} (${v} %)`, tecuesta:"Te cuesta", cheque:"Te lo devuelven en un cheque: en el surtidor pagas el precio completo.",
         condesc:p=>`Con descuento: ${p} €/L`, condescE:(p,a)=>`Echando ${a}: ${p} €/L`, incluye:"Con tus descuentos.", buscar:"Buscar gasolinera por nombre o calle", todas:n=>`Ver las ${n}`, menos:"Ver menos", nada:"Ninguna coincide.", nolista:"No se ha podido cargar la lista", foot:p=>`Precios oficiales de ${p} del Ministerio para la Transición Ecológica. El servidor los consulta cada 30 minutos; el botón Actualizar solo vuelve a leer el último dato guardado.` },
   gl: { months:["xan","feb","mar","abr","mai","xuñ","xul","ago","set","out","nov","dec"], official:"Dato oficial", nodate:"Sen data", refresh:"Actualizar",
         cheapest:"Máis barata", bestOf:n=>`O mellor prezo das ${n}`, perL:"por litro", fill:"Encher", liters:"litros",
@@ -22,7 +26,7 @@ const T = {
         evo:"Evolución", evoDe:g=>`Evolución do prezo en ${g}`, rangos:["7 días","30 días","1 ano","Todo"], cerrar:"Pechar", mapa:"Ver no mapa",
         minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial gardado desde o ${f}.`, fecha:"Detectado", precio:"Prezo", dif:"Diferenza", primero:"primeiro dato",
         nohist:"Non se puido cargar o historial", quiero:"Queres unha páxina coma esta?", nodata:"Aínda non hai datos",
-        desc:"Desconto", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaxe de desconto",e:"Saldo que tes (€)"}, echar:"Vou botar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Aforras", tesale:"Sáeche a", quitar:"Quitar desconto", local:"O desconto gárdase só neste dispositivo.", conclub:(v,p)=>`Club Carrefour ${String(v).replace(".", ",")} %: ${p} €/L`, tecuesta:"Cústache", cheque:"Club Carrefour devólveo no ChequeAhorro: no surtidor pagas o prezo completo.",
+        desc:"Desconto", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaxe de desconto",e:"Saldo que tes (€)"}, echar:"Vou botar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Aforras", tesale:"Sáeche a", quitar:"Quitar desconto", local:"O desconto gárdase só neste dispositivo.", conclub:(n,v,p,si)=>si ? `Con ${n}: ${p} €/L` : `Se tes ${n} (${v} %): ${p} €/L`, tengo:(n,v)=>`Teño ${n} (${v} %)`, tecuesta:"Cústache", cheque:"Devólvencho nun cheque: no surtidor pagas o prezo completo.",
         condesc:p=>`Con desconto: ${p} €/L`, condescE:(p,a)=>`Botando ${a}: ${p} €/L`, incluye:"Cos teus descontos.", buscar:"Buscar gasolineira por nome ou rúa", todas:n=>`Ver as ${n}`, menos:"Ver menos", nada:"Ningunha coincide.", nolista:"Non se puido cargar a lista", foot:p=>`Prezos oficiais de ${p} do Ministerio para a Transición Ecolóxica. O servidor consúltaos cada 30 minutos; o botón Actualizar só volve ler o último dato gardado.` },
 };
 const PNAME = { es: { "Gasolina 95 E5":"Gasolina 95 E5", "Gasóleo A habitual":"gasóleo A" }, gl: { "Gasolina 95 E5":"gasolina 95 E5", "Gasóleo A habitual":"gasóleo A" } };
@@ -123,9 +127,13 @@ function render() {
 const lee = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const guarda = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const clave = id => `desc:${data.carburante}:${id}`;
-// El perfil puede traer el porcentaje de Club Carrefour; lo que escriba cada uno manda sobre él.
-const club = rotulo => data.club_carrefour && /carrefour/i.test(rotulo) ? { t: "p", v: data.club_carrefour, club: true } : null;
-const descuento = (id, rotulo) => { const d = lee(clave(id)); return d && d.v > 0 && "cpe".includes(d.t) ? d : club(rotulo); };
+// Los de CLUBES salen siempre en su marca: en ámbar como aviso, y en verde y contando si lo tienes.
+// Tenerlo se dice en el perfil o en la calculadora; lo que escriba cada uno en una gasolinera manda.
+const clubDe = rotulo => CLUBES.find(c => c.marca.test(rotulo));
+const loTengo = c => lee("club:" + c.id) ?? (data.clubes || []).includes(c.id);
+const propio = id => { const d = lee(clave(id)); return d && d.v > 0 && "cpe".includes(d.t) ? d : null; };
+const deClub = rotulo => { const c = clubDe(rotulo); return c && loTengo(c) ? { t: "p", v: c.pct, club: true } : null; };
+const descuento = (id, rotulo) => propio(id) || deClub(rotulo);
 const importe = () => lee("echar") || 20;   // euros marcados en el surtidor
 
 // Cuánto se ahorra al echar `litros` a `precio` €/L.
@@ -135,24 +143,28 @@ function rebaja(d, precio, litros) {
   return Math.min(total, d.t === "c" ? d.v / 100 * litros : d.t === "p" ? total * d.v / 100 : d.v);
 }
 function descHtml(f, precio) {
-  const d = descuento(f.id, f.rotulo);
+  const d = descuento(f.id, f.rotulo), c = clubDe(f.rotulo);
+  if (c && (!d || d.club))
+    return `<span class="condesc num ${d ? "" : "aviso"}">${esc(L.conclub(c.nombre, c.pct, p3(precio * (1 - c.pct / 100)), !!d))}</span>`;
   if (!d) return "";
   const euros = importe(), litros = euros / precio, p = p3((euros - rebaja(d, precio, litros)) / litros);
-  return `<span class="condesc num">${esc(d.club ? L.conclub(d.v, p) : d.t === "e" ? L.condescE(p, eur(euros, 0)) : L.condesc(p))}</span>`;
+  return `<span class="condesc num">${esc(d.t === "e" ? L.condescE(p, eur(euros, 0)) : L.condesc(p))}</span>`;
 }
 const PCT = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>`;
 const descBtn = (f, nombre, precio, texto) => `<button class="evo calc ${descuento(f.id, f.rotulo) ? "on" : ""}" data-id="${esc(f.id)}" data-r="${esc(f.rotulo)}" data-n="${esc(nombre)}" data-d="${esc(title(f.direccion))}" data-p="${precio}" aria-label="${esc(L.desc + ": " + nombre)}">${PCT}${texto ? esc(L.desc) : ""}</button>`;
 
 function abrirDescuento({ id, n, d, p, r }) {
   const dlg = document.getElementById("calc"), precio = +p;
-  let desc = descuento(id, r), tipo = desc ? desc.t : "c";
+  const c = clubDe(r), mio = propio(id);
+  let desc = descuento(id, r), tipo = mio ? mio.t : "c";
   dlg.innerHTML = `<header><div><h2>${esc(n)}</h2><div class="sub gray">${esc(d)} · <span class="num">${eur(precio)}</span></div></div><button class="btn" data-x>${esc(L.cerrar)}</button></header>
+    ${c ? `<label class="club"><input type="checkbox" ${loTengo(c) ? "checked" : ""}><span><b>${esc(L.tengo(c.nombre, c.pct))}</b><small>${esc(L.cheque)}</small></span></label>` : ""}
     <div class="tabs">${Object.entries(L.tipos).map(([k, t]) => `<button class="tab" data-t="${k}">${esc(t)}</button>`).join("")}</div>
-    <label class="campo"><span></span><input type="text" inputmode="decimal" autocomplete="off" value="${desc ? String(desc.v).replace(".", ",") : ""}"></label>
+    <label class="campo"><span></span><input type="text" inputmode="decimal" autocomplete="off" value="${mio ? String(mio.v).replace(".", ",") : ""}"></label>
     <label class="campo"><span>${esc(L.echar)} <b class="num" data-euros></b></span><input type="range" min="5" max="120" step="1" value="${importe()}"></label>
-    <dl class="res num"></dl><p class="meta nota" hidden></p>
+    <dl class="res num"></dl>
     <button class="btn" data-q>${esc(L.quitar)}</button><p class="meta">${esc(L.local)}</p>`;
-  const [campo, barra] = dlg.querySelectorAll("input");
+  const [campo, barra] = dlg.querySelectorAll(".campo input"), socio = dlg.querySelector(".club input");
   const pintar = () => {
     dlg.querySelectorAll("[data-t]").forEach(b => { b.classList.toggle("on", b.dataset.t === tipo); b.setAttribute("aria-pressed", b.dataset.t === tipo); });
     campo.previousElementSibling.textContent = L.campos[tipo];
@@ -160,16 +172,14 @@ function abrirDescuento({ id, n, d, p, r }) {
     dlg.querySelector("[data-euros]").textContent = `${eur(euros, 0)} (${litros.toFixed(1).replace(".", ",")} L)`;
     dlg.querySelector(".res").innerHTML = `<div><dt>${esc(desc?.club ? L.tecuesta : L.pagas)}</dt><dd>${eur(euros - ahorro, 2)}</dd></div><div><dt>${esc(L.ahorras)}</dt><dd>${eur(ahorro, 2)}</dd></div><div class="final"><dt>${esc(L.tesale)}</dt><dd>${p3((euros - ahorro) / litros)} €/L</dd></div>`;
     dlg.querySelector("[data-q]").hidden = !desc || !!desc.club;
-    const nota = dlg.querySelector(".nota");
-    nota.hidden = !club(r); nota.textContent = L.cheque;
   };
   const cambiar = () => {
     const v = num(campo.value), max = { c: 100, p: 100, e: 1000 }[tipo];
-    const propio = v > 0 && v <= max ? { t: tipo, v } : null;
-    guarda(clave(id), propio);
-    desc = propio || club(r);
+    guarda(clave(id), v > 0 && v <= max ? { t: tipo, v } : null);
+    desc = descuento(id, r);
     pintar();
   };
+  if (socio) socio.onchange = () => { guarda("club:" + c.id, socio.checked); desc = descuento(id, r); pintar(); };
   campo.oninput = cambiar;
   barra.oninput = () => { guarda("echar", +barra.value); pintar(); };
   dlg.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { if (b.dataset.t !== tipo) { tipo = b.dataset.t; campo.value = ""; cambiar(); } });
