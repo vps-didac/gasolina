@@ -13,6 +13,9 @@ gasolineras = [
   { id = 249, nombre = "Gvoil Teo" },
   15064,
 ]
+
+# Opcional. Si tienes Club Carrefour, la web cuenta su descuento.
+clubes = ["carrefour"]
 ```
 
 ## Cómo pedirla

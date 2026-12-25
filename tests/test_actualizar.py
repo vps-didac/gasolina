@@ -173,12 +173,19 @@ class Ministerio(unittest.TestCase):
         self.assertEqual(len(self.leer()["estaciones"]), 3)
         self.assertFalse((self.datos / "public/otro").exists())
 
+    def test_club_carrefour_del_perfil(self):
+        self.perfil("pepe", 'municipios = ["Teo"]\nclubes = ["carrefour"]')
+        self.pasada(COMPLETA)
+        self.assertEqual(self.leer("pepe")["clubes"], ["carrefour"])
+        self.assertNotIn("clubes", self.leer())
+
     def test_borrar_un_perfil_retira_su_pagina(self):
         self.perfil("pepe", 'municipios = ["Teo"]')
         self.pasada(COMPLETA)
         (self.perfiles / "pepe.toml").unlink()
         self.pasada(COMPLETA)
         self.assertFalse((self.datos / "public/pepe/gasolina.json").exists())
+        self.assertFalse((self.datos / "public/pepe/todas.json").exists())
         self.assertTrue((self.datos / "public/abu/gasolina.json").exists())
 
     def test_no_compara_ciudades_lejanas(self):
@@ -190,6 +197,12 @@ class Ministerio(unittest.TestCase):
         self.assertTrue(j["lejos"])
         self.assertEqual([(a["id"], a["ahorro"]) for a in j["avisos"]], [("7001", 0.1)])   # contra la de Pinto, no la de Coruña
         self.assertFalse(self.leer()["lejos"])
+
+    def test_todas_las_gasolineras_para_el_buscador(self):
+        self.pasada(COMPLETA)
+        todas = json.loads((self.datos / "public/todas.json").read_text(encoding="utf-8"))
+        self.assertEqual((len(todas["a-coruna"]), len(todas["teo"])), (41, 1))
+        self.assertTrue((self.datos / "public/abu/todas.json").exists())
 
     def test_listas_para_hacerse_un_perfil(self):
         self.pasada(COMPLETA + MADRID)
@@ -218,7 +231,7 @@ class Perfiles(unittest.TestCase):
 
     def test_rechaza_lo_que_no_vale(self):
         bien = 'carburante = "gasolina 95"\nmunicipios = ["Teo"]\n'
-        casos = [("historial", bien), ("Pepe", bien), ("pepe", 'municipios = ["Teo"]'), ("pepe", bien + "color = 1"),
+        casos = [("historial", bien), ("Pepe", bien), ("pepe", 'municipios = ["Teo"]'), ("pepe", bien + "color = 1"), ("pepe", bien + 'clubes = ["otro"]'),
                  ("pepe", 'carburante = "gasolina 95"\nmunicipios = ["a", "b", "c", "d"]'), ("pepe", bien + "gasolineras = [1, 1]"),
                  ("pepe", bien + "gasolineras = [1, 2, 3, 4]"), ("pepe", bien + 'gasolineras = [{ id = 1, mapa = "javascript:x" }]')]
         with tempfile.TemporaryDirectory() as d:

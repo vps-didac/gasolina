@@ -157,6 +157,7 @@ def generar(P):
         if f.get("visto") != now: f["sin_dato_nuevo"] = True   # no venia en esta lista: es su ultimo precio conocido
         out["estaciones"][clave] = f
         print(P["ruta"] or "/", clave, "->", f["rotulo"], f["direccion"], f["precio"])
+    if P["clubes"]: out["clubes"] = P["clubes"]
     out["lejos"] = any(km(a, b) > CERCA for a in fijas.values() for b in fijas.values())   # la web no propone ir de una a otra
 
     mias = {f["id"] for f in fijas.values()}
@@ -173,6 +174,8 @@ def generar(P):
             print("AVISO", P["ruta"] or "/", zonas[k][0], m["rotulo"], m["direccion"], m["precio"])
 
     escribir(dest, out)
+    # Todas las de sus municipios, para el buscador; la web solo lo pide al usarlo.
+    escribir(os.path.join(carpeta, "todas.json"), {k: z for k, z in por_zona.items() if z})
 
     # Un archivo por gasolinera para las graficas; la web solo pide el que se abre.
     for i in mias | {f["id"] for z in por_zona.values() for f in z}:
@@ -186,6 +189,6 @@ for P in lista_perfiles:
 rutas = {P["ruta"] for P in lista_perfiles} | {pathlib.Path(a).stem for a in errores}
 for f in pathlib.Path(BASE).glob("*/gasolina.json"):
     if f.parent.name not in rutas:
-        f.unlink(); print(now, "perfil retirado:", f.parent.name)
+        f.unlink(); (f.parent / "todas.json").unlink(missing_ok=True); print(now, "perfil retirado:", f.parent.name)
 
 con.close()
