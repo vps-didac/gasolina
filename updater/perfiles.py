@@ -76,7 +76,7 @@ def leer(ruta):
         d = tomllib.loads(ruta.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         raise Error(f"el archivo no se puede leer: {e}")
-    sobra = set(d) - {"idioma", "carburante", "municipios", "gasolineras"}
+    sobra = set(d) - {"idioma", "carburante", "municipios", "gasolineras", "club_carrefour"}
     if sobra:
         raise Error(f"no se conoce «{sorted(sobra)[0]}»")
     if d.get("idioma", "es") not in IDIOMAS:
@@ -89,6 +89,9 @@ def leer(ruta):
         raise Error(f"municipios tiene que ser una lista de 1 a {MAXIMO} nombres")
     if not isinstance(gas, list) or len(gas) > MAXIMO:
         raise Error(f"gasolineras tiene que ser una lista de {MAXIMO} como máximo")
+    club = d.get("club_carrefour", 0)
+    if type(club) not in (int, float) or not 0 <= club <= 20:
+        raise Error("club_carrefour es el porcentaje que te devuelve, por ejemplo 8")
     fijas = []
     for g in gas:
         g = {"id": g} if isinstance(g, int) else g
@@ -101,7 +104,8 @@ def leer(ruta):
     if len({g["id"] for g in fijas}) < len(fijas) or len({g["clave"] for g in fijas}) < len(fijas):
         raise Error("hay una gasolinera repetida")
     return {"nombre": nombre, "ruta": "" if nombre == "principal" else nombre, "idioma": d.get("idioma", "es"),
-            "producto": CARBURANTES[carb][0], "titulo": CARBURANTES[carb][1], "municipios": munis, "gasolineras": fijas}
+            "producto": CARBURANTES[carb][0], "titulo": CARBURANTES[carb][1], "municipios": munis, "gasolineras": fijas,
+            "club_carrefour": club}
 
 
 def leer_todos(carpeta):

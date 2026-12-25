@@ -13,6 +13,10 @@ gasolineras = [
   { id = 249, nombre = "Gvoil Teo" },
   15064,
 ]
+
+# Opcional. Lo que te devuelve Club Carrefour, en %. La web enseña los dos precios en sus gasolineras.
+# Con la tarjeta Carrefour PASS suele ser 8; mira el tuyo, porque cambia.
+club_carrefour = 8
 ```
 
 ## Cómo pedirla

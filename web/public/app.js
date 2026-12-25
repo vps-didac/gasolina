@@ -10,7 +10,7 @@ const T = {
         evo:"Evolución", evoDe:g=>`Evolución del precio en ${g}`, rangos:["7 días","30 días","1 año","Todo"], cerrar:"Cerrar", mapa:"Ver en el mapa",
         minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial guardado desde el ${f}.`, fecha:"Detectado", precio:"Precio", dif:"Diferencia", primero:"primer dato",
         nohist:"No se ha podido cargar el historial", quiero:"¿Quieres una página como esta?", nodata:"No hay datos todavía",
-        desc:"Descuento", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaje de descuento",e:"Saldo que tienes (€)"}, echar:"Voy a echar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Ahorras", tesale:"Te sale a", quitar:"Quitar descuento", local:"El descuento se guarda solo en este dispositivo.",
+        desc:"Descuento", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaje de descuento",e:"Saldo que tienes (€)"}, echar:"Voy a echar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Ahorras", tesale:"Te sale a", quitar:"Quitar descuento", local:"El descuento se guarda solo en este dispositivo.", conclub:(v,p)=>`Club Carrefour ${String(v).replace(".", ",")} %: ${p} €/L`, tecuesta:"Te cuesta", cheque:"Club Carrefour lo devuelve en el ChequeAhorro: en el surtidor pagas el precio completo.",
         condesc:p=>`Con descuento: ${p} €/L`, condescE:(p,a)=>`Echando ${a}: ${p} €/L`, incluye:"Con tus descuentos.", buscar:"Buscar gasolinera por nombre o calle", todas:n=>`Ver las ${n}`, menos:"Ver menos", nada:"Ninguna coincide.", nolista:"No se ha podido cargar la lista", foot:p=>`Precios oficiales de ${p} del Ministerio para la Transición Ecológica. El servidor los consulta cada 30 minutos; el botón Actualizar solo vuelve a leer el último dato guardado.` },
   gl: { months:["xan","feb","mar","abr","mai","xuñ","xul","ago","set","out","nov","dec"], official:"Dato oficial", nodate:"Sen data", refresh:"Actualizar",
         cheapest:"Máis barata", bestOf:n=>`O mellor prezo das ${n}`, perL:"por litro", fill:"Encher", liters:"litros",
@@ -22,7 +22,7 @@ const T = {
         evo:"Evolución", evoDe:g=>`Evolución do prezo en ${g}`, rangos:["7 días","30 días","1 ano","Todo"], cerrar:"Pechar", mapa:"Ver no mapa",
         minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial gardado desde o ${f}.`, fecha:"Detectado", precio:"Prezo", dif:"Diferenza", primero:"primeiro dato",
         nohist:"Non se puido cargar o historial", quiero:"Queres unha páxina coma esta?", nodata:"Aínda non hai datos",
-        desc:"Desconto", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaxe de desconto",e:"Saldo que tes (€)"}, echar:"Vou botar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Aforras", tesale:"Sáeche a", quitar:"Quitar desconto", local:"O desconto gárdase só neste dispositivo.",
+        desc:"Desconto", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaxe de desconto",e:"Saldo que tes (€)"}, echar:"Vou botar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Aforras", tesale:"Sáeche a", quitar:"Quitar desconto", local:"O desconto gárdase só neste dispositivo.", conclub:(v,p)=>`Club Carrefour ${String(v).replace(".", ",")} %: ${p} €/L`, tecuesta:"Cústache", cheque:"Club Carrefour devólveo no ChequeAhorro: no surtidor pagas o prezo completo.",
         condesc:p=>`Con desconto: ${p} €/L`, condescE:(p,a)=>`Botando ${a}: ${p} €/L`, incluye:"Cos teus descontos.", buscar:"Buscar gasolineira por nome ou rúa", todas:n=>`Ver as ${n}`, menos:"Ver menos", nada:"Ningunha coincide.", nolista:"Non se puido cargar a lista", foot:p=>`Prezos oficiais de ${p} do Ministerio para a Transición Ecolóxica. O servidor consúltaos cada 30 minutos; o botón Actualizar só volve ler o último dato gardado.` },
 };
 const PNAME = { es: { "Gasolina 95 E5":"Gasolina 95 E5", "Gasóleo A habitual":"gasóleo A" }, gl: { "Gasolina 95 E5":"gasolina 95 E5", "Gasóleo A habitual":"gasóleo A" } };
@@ -89,14 +89,14 @@ function render() {
       <div class="led num">${p3(e.p)}<small>€/L</small></div>
       <div class="diff ${i === 0 ? "" : "gray"} num">${i === 0 ? (rows.length > 1 ? esc(L.bestOf(rows.length)) : "") : "+" + eur(d) + " " + L.perL}</div>
       <div class="bar" aria-hidden="true"><i style="width:${i === 0 ? 0 : Math.max(6, share * 100)}%"></i></div>
-    </a>${descHtml(e.id, e.p)}<div class="pie">${cambioHtml(e)}<span class="botones">${descBtn(e, e.name, e.p)}${evoBtn(e, e.name, true)}</span></div></div>`;
+    </a>${descHtml(e, e.p)}<div class="pie">${cambioHtml(e)}<span class="botones">${descBtn(e, e.name, e.p)}${evoBtn(e, e.name, true)}</span></div></div>`;
   });
   h += `</div>`;
 
-  const llenar = rows.map(e => ({ ...e, desc: descuento(e.id), coste: e.p * TANK - rebaja(descuento(e.id), e.p, TANK) })).sort((x, y) => x.coste - y.coste);
+  const llenar = rows.map(e => ({ ...e, desc: descuento(e.id, e.rotulo), coste: e.p * TANK - rebaja(descuento(e.id, e.rotulo), e.p, TANK) })).sort((x, y) => x.coste - y.coste);
   const ahorro = llenar[llenar.length - 1].coste - llenar[0].coste;
   h += `<h2>${esc(L.fill)} ${TANK} ${esc(L.liters)}</h2><div class="tank">`;
-  llenar.forEach((e, i) => h += `<div><span class="${i ? "" : "first"}">${esc(e.name)}${e.desc ? `<span class="mine">${esc(L.desc)}</span>` : ""}</span><span class="num ${i ? "" : "first"}">${eur(e.coste, 2)}</span></div>`);
+  llenar.forEach((e, i) => h += `<div><span class="${i ? "" : "first"}">${esc(e.name)}${e.desc ? `<span class="mine">${esc(e.desc.club ? "Club" : L.desc)}</span>` : ""}</span><span class="num ${i ? "" : "first"}">${eur(e.coste, 2)}</span></div>`);
   h += `</div><div class="meta">${llenar.some(e => e.desc) ? esc(L.incluye) + " " : ""}${j.lejos || rows.length < 2 ? "" : ahorro >= 0.005 ? esc(L.save(TANK, eur(ahorro, 2), llenar[0].name)) : esc(L.same)}</div>`;
 
   const zonas = j.zonas || {};
@@ -123,7 +123,9 @@ function render() {
 const lee = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const guarda = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const clave = id => `desc:${data.carburante}:${id}`;
-const descuento = id => { const d = lee(clave(id)); return d && d.v > 0 && "cpe".includes(d.t) ? d : null; };
+// El perfil puede traer el porcentaje de Club Carrefour; lo que escriba cada uno manda sobre él.
+const club = rotulo => data.club_carrefour && /carrefour/i.test(rotulo) ? { t: "p", v: data.club_carrefour, club: true } : null;
+const descuento = (id, rotulo) => { const d = lee(clave(id)); return d && d.v > 0 && "cpe".includes(d.t) ? d : club(rotulo); };
 const importe = () => lee("echar") || 20;   // euros marcados en el surtidor
 
 // Cuánto se ahorra al echar `litros` a `precio` €/L.
@@ -132,23 +134,23 @@ function rebaja(d, precio, litros) {
   const total = precio * litros;
   return Math.min(total, d.t === "c" ? d.v / 100 * litros : d.t === "p" ? total * d.v / 100 : d.v);
 }
-function descHtml(id, precio) {
-  const d = descuento(id);
+function descHtml(f, precio) {
+  const d = descuento(f.id, f.rotulo);
   if (!d) return "";
   const euros = importe(), litros = euros / precio, p = p3((euros - rebaja(d, precio, litros)) / litros);
-  return `<span class="condesc num">${esc(d.t === "e" ? L.condescE(p, eur(euros, 0)) : L.condesc(p))}</span>`;
+  return `<span class="condesc num">${esc(d.club ? L.conclub(d.v, p) : d.t === "e" ? L.condescE(p, eur(euros, 0)) : L.condesc(p))}</span>`;
 }
 const PCT = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>`;
-const descBtn = (f, nombre, precio, texto) => `<button class="evo calc ${descuento(f.id) ? "on" : ""}" data-id="${esc(f.id)}" data-n="${esc(nombre)}" data-d="${esc(title(f.direccion))}" data-p="${precio}" aria-label="${esc(L.desc + ": " + nombre)}">${PCT}${texto ? esc(L.desc) : ""}</button>`;
+const descBtn = (f, nombre, precio, texto) => `<button class="evo calc ${descuento(f.id, f.rotulo) ? "on" : ""}" data-id="${esc(f.id)}" data-r="${esc(f.rotulo)}" data-n="${esc(nombre)}" data-d="${esc(title(f.direccion))}" data-p="${precio}" aria-label="${esc(L.desc + ": " + nombre)}">${PCT}${texto ? esc(L.desc) : ""}</button>`;
 
-function abrirDescuento({ id, n, d, p }) {
+function abrirDescuento({ id, n, d, p, r }) {
   const dlg = document.getElementById("calc"), precio = +p;
-  let desc = descuento(id), tipo = desc ? desc.t : "c";
+  let desc = descuento(id, r), tipo = desc ? desc.t : "c";
   dlg.innerHTML = `<header><div><h2>${esc(n)}</h2><div class="sub gray">${esc(d)} · <span class="num">${eur(precio)}</span></div></div><button class="btn" data-x>${esc(L.cerrar)}</button></header>
     <div class="tabs">${Object.entries(L.tipos).map(([k, t]) => `<button class="tab" data-t="${k}">${esc(t)}</button>`).join("")}</div>
     <label class="campo"><span></span><input type="text" inputmode="decimal" autocomplete="off" value="${desc ? String(desc.v).replace(".", ",") : ""}"></label>
     <label class="campo"><span>${esc(L.echar)} <b class="num" data-euros></b></span><input type="range" min="5" max="120" step="1" value="${importe()}"></label>
-    <dl class="res num"></dl>
+    <dl class="res num"></dl><p class="meta nota" hidden></p>
     <button class="btn" data-q>${esc(L.quitar)}</button><p class="meta">${esc(L.local)}</p>`;
   const [campo, barra] = dlg.querySelectorAll("input");
   const pintar = () => {
@@ -156,13 +158,16 @@ function abrirDescuento({ id, n, d, p }) {
     campo.previousElementSibling.textContent = L.campos[tipo];
     const euros = +barra.value, litros = euros / precio, ahorro = rebaja(desc, precio, litros);
     dlg.querySelector("[data-euros]").textContent = `${eur(euros, 0)} (${litros.toFixed(1).replace(".", ",")} L)`;
-    dlg.querySelector(".res").innerHTML = `<div><dt>${esc(L.pagas)}</dt><dd>${eur(euros - ahorro, 2)}</dd></div><div><dt>${esc(L.ahorras)}</dt><dd>${eur(ahorro, 2)}</dd></div><div class="final"><dt>${esc(L.tesale)}</dt><dd>${p3((euros - ahorro) / litros)} €/L</dd></div>`;
-    dlg.querySelector("[data-q]").hidden = !desc;
+    dlg.querySelector(".res").innerHTML = `<div><dt>${esc(desc?.club ? L.tecuesta : L.pagas)}</dt><dd>${eur(euros - ahorro, 2)}</dd></div><div><dt>${esc(L.ahorras)}</dt><dd>${eur(ahorro, 2)}</dd></div><div class="final"><dt>${esc(L.tesale)}</dt><dd>${p3((euros - ahorro) / litros)} €/L</dd></div>`;
+    dlg.querySelector("[data-q]").hidden = !desc || !!desc.club;
+    const nota = dlg.querySelector(".nota");
+    nota.hidden = !club(r); nota.textContent = L.cheque;
   };
   const cambiar = () => {
     const v = num(campo.value), max = { c: 100, p: 100, e: 1000 }[tipo];
-    desc = v > 0 && v <= max ? { t: tipo, v } : null;
-    guarda(clave(id), desc);
+    const propio = v > 0 && v <= max ? { t: tipo, v } : null;
+    guarda(clave(id), propio);
+    desc = propio || club(r);
     pintar();
   };
   campo.oninput = cambiar;
@@ -192,7 +197,7 @@ async function cargarTodas() {
 function filaHtml(f, i, mias) {
   const precio = num(f.precio), nombre = title(f.rotulo);
   return `<div class="fila"><a class="item ${i === 0 ? "cheap" : ""}" href="${esc(f.mapa)}"><span class="rank">${i + 1}</span>
-    <span><b>${esc(nombre)}</b>${mias ? `<span class="mine">${esc(L.mine)}</span>` : ""}<div class="dim" style="font-size:13px">${esc(title(f.direccion))}</div>${cambioHtml(f)}${descHtml(f.id, precio)}</span>
+    <span><b>${esc(nombre)}</b>${mias ? `<span class="mine">${esc(L.mine)}</span>` : ""}<div class="dim" style="font-size:13px">${esc(title(f.direccion))}</div>${cambioHtml(f)}${descHtml(f, precio)}</span>
     <span class="p num">${p3(precio)}</span></a><span class="botones">${descBtn(f, nombre, precio)}${evoBtn(f, nombre, false)}</span></div>`;
 }
 
