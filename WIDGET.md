@@ -1,33 +1,52 @@
 # Tu widget
 
-Este es el nuestro, en iPhone: pequeño, mediano y grande, en claro y en oscuro. Los precios son de ejemplo.
+Este es el nuestro, «Mi depósito», en iPhone. El fondo es el tanque: marcas a mano cuánta gasolina te queda y te
+dice cuánto cuesta llenar hoy en cada una de tus gasolineras. Los precios de la imagen son de ejemplo.
 
-![Widget con la gasolinera más barata en verde y las otras dos con la diferencia por litro](docs/widget.png)
+![Widget «Mi depósito» en tres tamaños: nivel a la mitad y coste de llenar en tres gasolineras](docs/widget.png)
+
+- **− y +** bajan o suben el nivel, de octavo en octavo.
+- **Tocar una gasolinera** apunta que has llenado ahí: guarda la fecha, los litros y el coste, y deja el depósito lleno.
+  En el pequeño, tocarla pasa a la siguiente.
+- **El botón de la web** se pone naranja cuando hay una gasolinera más barata cerca.
 
 ## Pídele uno a tu Claude
 
 Primero necesitas [tu página](perfiles/README.md): el widget lee sus datos. Después pégale esto a tu Claude,
-cambiando `APODO` y los litros de tu depósito:
+cambiando `APODO` y `45` por los litros de tu depósito:
 
-> Hazme un widget para la pantalla de inicio del móvil que compare el precio de mis gasolineras.
+> Hazme un widget para la pantalla de inicio del móvil llamado «Mi depósito»: cuánta gasolina me queda y cuánto
+> cuesta llenar hoy en cada una de mis gasolineras.
 >
 > **Datos:** https://gasoil.thehashcode.org/APODO/gasolina.json. Se actualizan cada 30 minutos. Los campos están
-> explicados en https://github.com/vps-didac/gasolina/blob/main/WIDGET.md. Usa todas las gasolineras que haya
-> en `estaciones`, sin escribir sus nombres en el código, y ordénalas de más barata a más cara.
+> explicados en https://github.com/vps-didac/gasolina/blob/main/WIDGET.md. Usa las gasolineras que haya en
+> `estaciones`, sin escribir sus nombres en el código, de más barata a más cara. Si falla la carga, deja los
+> últimos precios.
 >
-> **Pequeño:** la más barata con su precio en grande y, debajo, cuánto más cuestan las otras por litro.
+> **Depósito:** caben 45 litros. El nivel lo marco yo, en octavos, con botones − y +. El fondo del widget es el
+> tanque: un líquido con una onda suave que sube y baja con el nivel. Enseña la fracción (½, ¾…) y los litros
+> aproximados.
 >
-> **Mediano:** además, la fecha del dato y una barra por cada una de las otras, más llena cuanto más cara.
+> **Gasolineras:** para cada una, el precio por litro y lo que costaría llenar lo que falta. La más barata, en verde.
 >
-> **Grande:** además, lo que ahorro al llenar 45 litros en la más barata y un botón que abra
-> https://gasoil.thehashcode.org/APODO/. Si `lejos` es `true`, no enseñes el ahorro.
+> **Apuntar un llenado:** al tocar una gasolinera, guarda la fecha, los litros que faltaban, el precio y el coste, y
+> pon el depósito lleno. Con el depósito ya lleno no apuntes nada. Quiero poder deshacer el último.
 >
-> **En todos:** un botón para actualizar. Al tocar una gasolinera, en mediano y grande, abre su `url`.
-> Si una tiene `sin_dato_nuevo`, indícalo. Si falla la carga, deja los últimos precios.
+> **Pequeño:** el nivel con el botón −, y una sola gasolinera; al tocarla pasa a la siguiente, sin apuntar nada.
 >
-> **Estilo:** fondo verde petróleo, precio más barato en verde jade y los demás en coral. Con modo claro y oscuro.
+> **Mediano:** el nivel con − y +, todas las gasolineras, y la hora del dato oficial y de la última lectura; al
+> tocar las horas, actualiza. Avísame si el dato oficial tiene más de 3 horas.
+>
+> **Grande:** además, un medidor de 8 segmentos, el gasto de este mes y un botón para actualizar. Si hay un tamaño
+> mayor, añade el historial de llenados.
+>
+> **Web:** un botón que abra https://gasoil.thehashcode.org/APODO/ en mediano y grande. Ponlo naranja si `avisos`
+> no está vacío.
+>
+> **Estilo:** tranquilo. Verde agua muy claro de día y verde petróleo de noche, líquido en verde jade y coral cuando
+> esté vacío.
 
-El estilo es lo más fácil de cambiar: di otros colores o pide que se parezca a otra cosa.
+Cambia lo que quieras: otros colores, sin historial o solo los precios.
 
 **¿No puedes crear widgets?** Abre tu página en el móvil y añádela a la pantalla de inicio.
 
