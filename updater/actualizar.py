@@ -157,6 +157,9 @@ def generar(P):
         if f.get("visto") != now: f["sin_dato_nuevo"] = True   # no venia en esta lista: es su ultimo precio conocido
         out["estaciones"][clave] = f
         print(P["ruta"] or "/", clave, "->", f["rotulo"], f["direccion"], f["precio"])
+    # El perfil tal como esta escrito, para el editor de la web.
+    out["perfil"] = {"nombre": P["nombre"], "idioma": P["idioma"], "carburante": P["carburante"], "municipios": P["municipios"],
+                     "gasolineras": P["escritas"], "clubes": P["clubes"]}
     if P["clubes"]: out["clubes"] = P["clubes"]
     out["lejos"] = any(km(a, b) > CERCA for a in fijas.values() for b in fijas.values())   # la web no propone ir de una a otra
 

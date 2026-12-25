@@ -18,7 +18,12 @@ gasolineras = [
 clubes = ["carrefour"]
 ```
 
-## Cómo pedirla
+## Lo más fácil
+
+Al pie de la web, **Hazte la tuya** o **Editar esta página**: buscas municipios y gasolineras, y te prepara el
+texto para tu agente o el archivo para GitHub.
+
+## Cómo pedirla a mano
 
 1. Crea `perfiles/<apodo>.toml` con lo de arriba. El apodo lleva minúsculas sin tildes, números y guiones.
 2. Abre una PR que solo añada o cambie ese archivo.

@@ -179,6 +179,13 @@ class Ministerio(unittest.TestCase):
         self.assertEqual(self.leer("pepe")["clubes"], ["carrefour"])
         self.assertNotIn("clubes", self.leer())
 
+    def test_el_editor_recibe_el_perfil_como_esta_escrito(self):
+        self.perfil("pepe", 'municipios = ["Teo"]\ngasolineras = [249]')
+        self.pasada(COMPLETA)
+        self.assertEqual(self.leer("pepe")["perfil"], {"nombre": "pepe", "idioma": "es", "carburante": "gasolina 95",
+                         "municipios": ["Teo"], "gasolineras": [{"id": 249}], "clubes": []})
+        self.assertEqual(self.leer()["perfil"]["gasolineras"][0]["clave"], "gvoil")
+
     def test_borrar_un_perfil_retira_su_pagina(self):
         self.perfil("pepe", 'municipios = ["Teo"]')
         self.pasada(COMPLETA)
