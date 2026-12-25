@@ -1,3 +1,4 @@
+const VERSION = new URL(document.currentScript.src).search;   // ?v=…, para cargar editor.js de la misma versión
 const TANK = 50;
 // Descuentos públicos de cada marca. Si cambian, se cambian solo aquí y les llega a todas las páginas.
 const CLUBES = [
@@ -13,7 +14,7 @@ const T = {
         viejo:n=>`${n} días sin cambiar de precio`, viejoMin:n=>`Al menos ${n} días sin cambiar de precio`, sinDato:f=>`Sin dato nuevo desde el ${f}`,
         evo:"Evolución", evoDe:g=>`Evolución del precio en ${g}`, rangos:["7 días","30 días","1 año","Todo"], cerrar:"Cerrar", mapa:"Ver en el mapa",
         minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial guardado desde el ${f}.`, fecha:"Detectado", precio:"Precio", dif:"Diferencia", primero:"primer dato",
-        nohist:"No se ha podido cargar el historial", quiero:"¿Quieres una página como esta?", nodata:"No hay datos todavía",
+        nohist:"No se ha podido cargar el historial", editar:"Editar esta página", nueva:"Hazte la tuya", widget:"Widget", nodata:"No hay datos todavía",
         desc:"Descuento", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaje de descuento",e:"Saldo que tienes (€)"}, echar:"Voy a echar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Ahorras", tesale:"Te sale a", quitar:"Quitar descuento", local:"El descuento se guarda solo en este dispositivo.", conclub:(n,v,p,si)=>si ? `Con ${n}: ${p} €/L` : `Si tienes ${n} (${v} %): ${p} €/L`, tengo:(n,v)=>`Tengo ${n} (${v} %)`, tecuesta:"Te cuesta", cheque:"Te lo devuelven en un cheque: en el surtidor pagas el precio completo.",
         condesc:p=>`Con descuento: ${p} €/L`, condescE:(p,a)=>`Echando ${a}: ${p} €/L`, incluye:"Con tus descuentos.", buscar:"Buscar gasolinera por nombre o calle", todas:n=>`Ver las ${n}`, menos:"Ver menos", nada:"Ninguna coincide.", nolista:"No se ha podido cargar la lista", foot:p=>`Precios oficiales de ${p} del Ministerio para la Transición Ecológica. El servidor los consulta cada 30 minutos; el botón Actualizar solo vuelve a leer el último dato guardado.` },
   gl: { months:["xan","feb","mar","abr","mai","xuñ","xul","ago","set","out","nov","dec"], official:"Dato oficial", nodate:"Sen data", refresh:"Actualizar",
@@ -25,7 +26,7 @@ const T = {
         viejo:n=>`${n} días sen cambiar de prezo`, viejoMin:n=>`Polo menos ${n} días sen cambiar de prezo`, sinDato:f=>`Sen dato novo desde o ${f}`,
         evo:"Evolución", evoDe:g=>`Evolución do prezo en ${g}`, rangos:["7 días","30 días","1 ano","Todo"], cerrar:"Pechar", mapa:"Ver no mapa",
         minmax:(a,b)=>`Mínimo ${a} · máximo ${b}`, inicio:f=>`Historial gardado desde o ${f}.`, fecha:"Detectado", precio:"Prezo", dif:"Diferenza", primero:"primeiro dato",
-        nohist:"Non se puido cargar o historial", quiero:"Queres unha páxina coma esta?", nodata:"Aínda non hai datos",
+        nohist:"Non se puido cargar o historial", editar:"Editar esta páxina", nueva:"Fai a túa", widget:"Widget", nodata:"Aínda non hai datos",
         desc:"Desconto", tipos:{c:"Céntimos/litro",p:"%",e:"Saldo en €"}, campos:{c:"Céntimos menos por litro",p:"Porcentaxe de desconto",e:"Saldo que tes (€)"}, echar:"Vou botar", surtidor:"Surtidor", pagas:"Pagas", ahorras:"Aforras", tesale:"Sáeche a", quitar:"Quitar desconto", local:"O desconto gárdase só neste dispositivo.", conclub:(n,v,p,si)=>si ? `Con ${n}: ${p} €/L` : `Se tes ${n} (${v} %): ${p} €/L`, tengo:(n,v)=>`Teño ${n} (${v} %)`, tecuesta:"Cústache", cheque:"Devólvencho nun cheque: no surtidor pagas o prezo completo.",
         condesc:p=>`Con desconto: ${p} €/L`, condescE:(p,a)=>`Botando ${a}: ${p} €/L`, incluye:"Cos teus descontos.", buscar:"Buscar gasolineira por nome ou rúa", todas:n=>`Ver as ${n}`, menos:"Ver menos", nada:"Ningunha coincide.", nolista:"Non se puido cargar a lista", foot:p=>`Prezos oficiais de ${p} do Ministerio para a Transición Ecolóxica. O servidor consúltaos cada 30 minutos; o botón Actualizar só volve ler o último dato gardado.` },
 };
@@ -69,7 +70,8 @@ function render() {
   document.getElementById("apptitle").content = ttl;
   document.getElementById("rlabel").textContent = L.refresh;
   document.getElementById("foot").innerHTML = esc(L.foot((PNAME[j.idioma] || PNAME.es)[j.producto] || j.producto || "Gasolina 95 E5")) +
-    ` <a href="https://github.com/vps-didac/gasolina/tree/main/perfiles" style="text-decoration:underline">${esc(L.quiero)}</a>`;
+    `<nav>${j.perfil ? `<button data-e="">${esc(L.editar)}</button>` : ""}<button data-e="1">${esc(L.nueva)}</button><a href="https://github.com/vps-didac/gasolina/blob/main/WIDGET.md">${esc(L.widget)}</a></nav>`;
+  document.querySelectorAll("#foot [data-e]").forEach(b => b.onclick = () => editor(!!b.dataset.e));
   document.getElementById("fecha").textContent = fechaTxt(j.fecha);
   const rows = Object.values(j.estaciones || {}).map(e => ({ ...e, name: e.nombre || title(e.rotulo), url: e.url || e.mapa, p: num(e.precio) }))
     .filter(e => e.p > 0).sort((a, b) => a.p - b.p);
@@ -120,6 +122,15 @@ function render() {
     document.getElementById("mas").onclick = () => { verTodas = !verTodas; pintarLista(); };
     pintarLista();
   }
+}
+
+// El editor de perfiles se usa poco: se descarga al abrirlo.
+function editor(nueva) {
+  if (window.abrirEditor) return abrirEditor(nueva);
+  const s = document.createElement("script");
+  s.src = "/editor.js" + VERSION;
+  s.onload = () => abrirEditor(nueva);
+  document.head.append(s);
 }
 
 // ---- Descuentos -----------------------------------------------------------

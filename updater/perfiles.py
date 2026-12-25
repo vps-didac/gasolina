@@ -106,7 +106,8 @@ def leer(ruta):
         raise Error("hay una gasolinera repetida")
     return {"nombre": nombre, "ruta": "" if nombre == "principal" else nombre, "idioma": d.get("idioma", "es"),
             "producto": CARBURANTES[carb][0], "titulo": CARBURANTES[carb][1], "municipios": munis, "gasolineras": fijas,
-            "clubes": clubes}
+            "clubes": clubes,
+            "carburante": carb, "escritas": [{"id": g} if isinstance(g, int) else g for g in gas]}
 
 
 def leer_todos(carpeta):

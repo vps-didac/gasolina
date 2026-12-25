@@ -8,8 +8,8 @@ updater/   actualizar.py consulta el Ministerio y escribe un gasolina.json por p
            bd.py guarda los precios de toda España en SQLite;
            bucle.py lo lanza a las :00 y :30
 perfiles/  un archivo por página
-web/       nginx con las páginas (app.js y estilo.css son comunes); sirve del volumen los
-           gasolina.json y el historial de cada gasolinera para las gráficas
+web/       nginx con las páginas (app.js, editor.js y estilo.css son comunes); sirve del volumen los
+           gasolina.json, todas.json (buscador) y el historial de cada gasolinera para las gráficas
 tests/     el actualizador entero contra un Ministerio falso
 deploy.sh  cómo se levanta en el VPS
 ```
@@ -31,6 +31,14 @@ Los datos viven en `/home/ubuntu/apps/datos/gasolina`, fuera del repositorio.
   pero conserva su historial. Los días se cuentan hasta la última lista completa de su
   provincia, así que una caída del Ministerio no hace caducar nada.
 
+## Lo que se guarda en el cliente
+
+Los descuentos de la calculadora (%, céntimos, saldo) y la marca «Tengo Club Carrefour» se guardan
+solo en el `localStorage` del navegador. No llegan al servidor ni al repositorio.
+
+Los porcentajes públicos de los clubes están en `CLUBES`, al principio de `web/public/app.js`. Si Carrefour
+cambia el suyo, se cambia ahí y afecta a todas las páginas.
+
 ## Uso
 
 ```bash
@@ -46,6 +54,8 @@ Cada push a `main` pasa los tests y se despliega solo (ver `vps-didac/plantilla-
 ## Añadir una página
 
 Un archivo en `perfiles/`; la página se crea sola. Está explicado en [perfiles/README.md](perfiles/README.md).
+Al pie de cada página, **Editar esta página** y **Hazte la tuya** abren un editor (`web/public/editor.js`) que
+prepara el texto del archivo para un agente o para GitHub. No guarda nada en el servidor.
 
 Antes de aceptar una PR de otra persona, mira en **Files changed** que solo haya un `perfiles/<apodo>.toml`.
 La comprobación **Solo añade o edita perfiles** avisa si hay algo más: ese código se ejecutaría en el VPS y hay
@@ -56,5 +66,6 @@ que revisarlo entero.
 - La API falla a menudo: errores 503, listas vacías y listas a medias. Lo que viene se
   actualiza y lo que falta conserva su último precio (`sin_dato_nuevo` en las gasolineras fijas).
 - Hay widgets que leen los `gasolina.json`. No cambies los campos de [WIDGET.md](WIDGET.md) ni las `clave` de `perfiles/principal.toml`.
+- `perfil` en el `gasolina.json` es el perfil tal como está escrito, para que el editor lo cargue. `clubes` avisa de los descuentos de club del perfil.
 
 Licencia MIT.
