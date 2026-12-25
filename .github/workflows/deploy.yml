@@ -43,7 +43,7 @@ jobs:
           echo '{"prueba":1}' > datos-ci/public/gasolina.json
           echo '{"prueba":2}' > datos-ci/public/abu/gasolina.json
           docker compose up -d --wait web
-          for ruta in / /gasolina.json /icono-v2.png /abu/ /abu/gasolina.json /historial/1/249.json /app.js /estilo.css; do
+          for ruta in / /gasolina.json /icono-v2.png /abu/ /abu/apple-touch-icon.png /abu/gasolina.json /historial/1/249.json /app.js /estilo.css; do
             curl -fsS -o /dev/null -w "%{http_code} $ruta\n" "http://127.0.0.1:8787$ruta"
           done
           curl -fsS http://127.0.0.1:8787/abu/ | grep -E "app.js\?v=[0-9a-f]{8}"
